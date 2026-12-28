@@ -2750,3 +2750,39 @@ button:disabled {
   color: #f87171;
   font-size: 12px;
 }
+
+.idea-source-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 320px;
+  margin: 20px auto;
+  text-align: left;
+}
+
+.idea-source-filter label {
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.idea-source-filter select {
+  width: 100%;
+  padding: 12px 14px;
+  color: #fff;
+  background: var(--surface);
+  border: 1px solid var(--purple);
+  border-radius: 8px;
+  outline: none;
+  cursor: pointer;
+}
+
+.idea-source-filter select:focus {
+  border-color: var(--gold);
+}
+
+.idea-source-filter select option {
+  background: #1b1428;
+  color: #fff;
+}
