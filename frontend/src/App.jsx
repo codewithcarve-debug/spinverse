@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from "react";
 
 import { authService } from "./services/authService";
@@ -66,7 +65,7 @@ const getInitialSelectedIdea = () =>
 
 const getInitialPage = () => {
   console.log(STORAGE_KEYS.activePage);
-  
+
   const page = localStorage.getItem(STORAGE_KEYS.activePage);
 
   if (page === "selected" && getInitialSelectedIdea()) {
@@ -92,12 +91,55 @@ function App() {
   const [newSpinItem, setNewSpinItem] = useState("");
   const [categoryAdding, setCategoryAdding] = useState(false);
 
-  // Wheel options derived from categories
+  // All categories loaded from API/database
   const options = categories
     .map((item) => item?.category)
     .filter(
       (item) => typeof item === "string" && item.trim()
     );
+
+  // Categories allowed on the spin wheel.
+  // Actual wheel items will be taken from API-loaded categories.
+const spin_wheel_include_categoryies = [
+  // AI & Emerging Technologies
+  "AI Agent Dev",
+  "AI Tool",
+  "Gen AI",
+  "RAG (Retrieval-Augmented Generation)",
+  "Natural Language Processing (NLP)",
+  "Machine Learning",
+  "MCP (Model Context Protocol) Server",
+  "Computer Use & Browser Agents",
+
+  // Software & Application Development
+  "Web App",
+  "Mobile App",
+  "SaaS",
+  "Low-Code / No-Code Development",
+  "Mini Project",
+  "Game Dev",
+
+  // Data & Analytics
+  "Data Engineering",
+  "Data Science & Analytics",
+  "Business Intelligence (BI)",
+
+  // Infrastructure, Security & Automation
+  "DevOps & Cloud",
+  "Cybersecurity",
+  "Automation",
+
+  // Emerging & Other Technologies
+  "Digital Twins",
+  "Blockchain & Web3",
+  "Chatboat",
+];
+
+  // Only categories present in API response and allowlist
+  // will be displayed on the wheel.
+  const wheelOptions = options.filter((category) =>
+    spin_wheel_include_categoryies.includes(category)
+  );
 
   // =================================
   // WHEEL
@@ -272,9 +314,9 @@ function App() {
 
         setSelectedCategory((previous) =>
           previous &&
-            !cachedCategories.some(
-              (item) => item.category === previous
-            )
+          !cachedCategories.some(
+            (item) => item.category === previous
+          )
             ? null
             : previous
         );
@@ -300,9 +342,9 @@ function App() {
 
       setSelectedCategory((previous) =>
         previous &&
-          !data.some(
-            (item) => item.category === previous
-          )
+        !data.some(
+          (item) => item.category === previous
+        )
           ? null
           : previous
       );
@@ -719,17 +761,17 @@ function App() {
   const spinWheel = () => {
     if (
       spinning ||
-      options.length < 2 ||
+      wheelOptions.length < 2 ||
       categoriesLoading
     ) {
       return;
     }
 
     const winnerIndex = Math.floor(
-      Math.random() * options.length
+      Math.random() * wheelOptions.length
     );
 
-    const segmentAngle = 360 / options.length;
+    const segmentAngle = 360 / wheelOptions.length;
     const segmentCenter = (winnerIndex + 0.5) * segmentAngle;
 
     const currentRotation =
@@ -744,7 +786,9 @@ function App() {
     const difference =
       (desiredRotation - currentRotation + 360) % 360;
 
-    pendingWinner.current = options[winnerIndex];
+    // Winner is selected from the exact same array
+    // that is passed to the Wheel component.
+    pendingWinner.current = wheelOptions[winnerIndex];
 
     setWinner(null);
     setSpinning(true);
@@ -864,9 +908,9 @@ function App() {
       setSelectedIdea((previous) =>
         previous?.id === idea.id
           ? {
-            ...previous,
-            completed: updatedIdea.completed,
-          }
+              ...previous,
+              completed: updatedIdea.completed,
+            }
           : previous
       );
 
@@ -874,9 +918,9 @@ function App() {
         previous.map((item) =>
           item.id === idea.id
             ? {
-              ...item,
-              completed: updatedIdea.completed,
-            }
+                ...item,
+                completed: updatedIdea.completed,
+              }
             : item
         )
       );
@@ -980,7 +1024,7 @@ function App() {
                   <div className="wheel-loading">
                     Loading categories...
                   </div>
-                ) : categoryError && options.length === 0 ? (
+                ) : categoryError && wheelOptions.length === 0 ? (
                   <div className="wheel-error">
                     <p>{categoryError}</p>
 
@@ -990,11 +1034,11 @@ function App() {
                       Retry
                     </button>
                   </div>
-                ) : options.length < 2 ? (
+                ) : wheelOptions.length < 2 ? (
                   <div className="wheel-loading">
                     {categoryError && <p>{categoryError}</p>}
 
-                    At least two categories are required to spin the wheel.
+                    At least two allowed categories are required to spin the wheel.
 
                     {categoryError && (
                       <button
@@ -1024,13 +1068,13 @@ function App() {
                           <div>
                             <h2>Your Destiny Wheel</h2>
                             <p>
-                              {options.length} available choices
+                              {wheelOptions.length} available choices
                             </p>
                           </div>
                         </div>
 
                         <Wheel
-                          options={options}
+                          options={wheelOptions}
                           rotation={rotation}
                           spinning={spinning}
                           onTransitionEnd={handleSpinComplete}
@@ -1042,7 +1086,7 @@ function App() {
                             onClick={spinWheel}
                             disabled={
                               spinning ||
-                              options.length < 2 ||
+                              wheelOptions.length < 2 ||
                               categoriesLoading
                             }
                           >
@@ -1165,7 +1209,7 @@ function App() {
 
         {activePage === "project_help" && (
           <ProjectHelpChatBoat
-          selectedIdea={selectedIdea}
+            selectedIdea={selectedIdea}
           />
         )}
 
