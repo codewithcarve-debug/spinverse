@@ -1,21 +1,42 @@
+
 name: Validate Main PR
 
 on:
   pull_request:
     branches:
+      - develope
       - main
 
 jobs:
-  validate-source:
+  validate:
     name: Validate Source Branch
     runs-on: ubuntu-latest
 
     steps:
       - name: Check source branch
         run: |
-          if [ "${{ github.head_ref }}" != "develope" ]; then
-            echo "ERROR: Only develope branch can create a PR into main."
+          SOURCE="${{ github.head_ref }}"
+          TARGET="${{ github.base_ref }}"
+
+          echo "Source branch: $SOURCE"
+          echo "Target branch: $TARGET"
+
+          if [ "$TARGET" = "develope" ]; then
+            if [[ "$SOURCE" == feature/* ]] || [[ "$SOURCE" == feature/*/* ]]; then
+              echo "Feature branch PR into develope allowed."
+            else
+              echo "ERROR: Only feature branches can create PRs into develope."
+              exit 1
+            fi
+
+          elif [ "$TARGET" = "main" ]; then
+            if [ "$SOURCE" = "develope" ]; then
+              echo "Develope PR into main allowed."
+            else
+              echo "ERROR: Only develope branch can create a PR into main."
+              exit 1
+            fi
+          else
+            echo "ERROR: Invalid target branch."
             exit 1
           fi
-
-          echo "SUCCESS: Valid PR from develope to main."
