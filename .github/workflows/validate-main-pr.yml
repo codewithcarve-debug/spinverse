@@ -7,14 +7,15 @@ on:
 
 jobs:
   validate-source:
+    name: Validate Source Branch
     runs-on: ubuntu-latest
 
     steps:
       - name: Check source branch
         run: |
           if [ "${{ github.head_ref }}" != "develope" ]; then
-            echo "Only develope branch can merge into main."
+            echo "ERROR: Only develope branch can create a PR into main."
             exit 1
           fi
 
-          echo "Valid PR: develope -> main"
+          echo "SUCCESS: Valid PR from develope to main."
