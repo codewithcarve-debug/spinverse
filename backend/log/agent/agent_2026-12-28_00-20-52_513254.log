@@ -1,0 +1,287 @@
+2026-12-28 00:20:52,537 | INFO | ============================================================
+2026-12-28 00:20:52,538 | INFO | AGENT PIPELINE STARTED
+2026-12-28 00:20:52,538 | INFO | ============================================================
+2026-12-28 00:20:52,540 | INFO | [1] Fetching categories...
+2026-12-28 00:20:52,543 | INFO | Available Categories: ['AI Agent Dev', 'AI Tool', 'Automation', 'Blockchain & Web3', 'Business Intelligence (BI)', 'Chatboat', 'Computer Vision', 'Cybersecurity', 'Data Engineering', 'Data Science & Analytics', 'Deep Learning', 'DevOps & Cloud', 'EdTech', 'Game Dev', 'Gen AI', 'Machine Learning', 'Mini Project', 'Mobile App', 'Model Context Protocol (MCP) Server Dev', 'Prompt Engineering', 'RAG (Retrieval-Augmented Generation)', 'SaaS', 'UI/UX & Product Design', 'Web App']
+2026-12-28 00:20:52,550 | INFO | Selected Category: Model Context Protocol (MCP) Server Dev
+2026-12-28 00:20:52,550 | INFO | [2] Fetching random user...
+2026-12-28 00:20:53,240 | INFO | User created: @brownbird707
+2026-12-28 00:20:53,240 | INFO | Indexing existing ideas...
+2026-12-28 00:20:53,240 | INFO | Fetching existing ideas from PostgreSQL...
+2026-12-28 00:20:53,242 | INFO | Found 10 existing ideas.
+2026-12-28 00:20:53,440 | INFO | Indexed 10 ideas in ChromaDB.
+2026-12-28 00:20:53,440 | INFO | Selected Generator: UNEXPLORED
+2026-12-28 00:20:53,440 | INFO | [3] Generating ideas using Ollama...
+2026-12-28 00:20:53,440 | INFO | ------------------------------------------------------------
+2026-12-28 00:20:53,440 | INFO | Generation attempt: 1
+2026-12-28 00:20:53,440 | INFO | ------------------------------------------------------------
+2026-12-28 00:21:30,785 | INFO | Generated title: Contextual Resource Allocation Monitor for MCP Servers
+2026-12-28 00:21:30,786 | INFO | Generated description: A real-time monitoring system for MCP servers that predicts model context resource needs using machine learning, helping researchers and developers optimize resource allocation and reduce inefficiencies.
+2026-12-28 00:21:30,786 | INFO | Running Category Validation Agent...
+2026-12-28 00:29:34,069 | ERROR | Category validation failed. Rejecting current idea.
+Traceback (most recent call last):
+  File "C:\Navneet\Code\Project\What-Project-I-Do\backend\app\agent\agent.py", line 215, in validate_idea_category
+    response = generate(
+               ^^^^^^^^^
+  File "C:\Navneet\Code\Project\What-Project-I-Do\backend\.venv\Lib\site-packages\ollama\_client.py", line 285, in generate
+    return self._request(
+           ^^^^^^^^^^^^^^
+  File "C:\Navneet\Code\Project\What-Project-I-Do\backend\.venv\Lib\site-packages\ollama\_client.py", line 203, in _request
+    return cls(**self._request_raw(*args, **kwargs).json())
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Navneet\Code\Project\What-Project-I-Do\backend\.venv\Lib\site-packages\ollama\_client.py", line 147, in _request_raw
+    raise ResponseError(e.response.text, e.response.status_code) from None
+ollama._types.ResponseError: prediction aborted, token repeat limit reached (status code: 500)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Navneet\Code\Project\What-Project-I-Do\backend\app\agent\pipeline.py", line 275, in run_agent_pipeline
+    category_result = validate_idea_category(
+                      ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Navneet\Code\Project\What-Project-I-Do\backend\app\agent\agent.py", line 264, in validate_idea_category
+    raise ServiceError(
+app.agent.agent.ServiceError: Category validation failed: prediction aborted, token repeat limit reached (status code: 500)
+2026-12-28 00:29:34,093 | WARNING | Generating another idea...
+2026-12-28 00:29:34,094 | INFO | ------------------------------------------------------------
+2026-12-28 00:29:34,094 | INFO | Generation attempt: 2
+2026-12-28 00:29:34,094 | INFO | ------------------------------------------------------------
+2026-12-28 00:30:55,756 | INFO | Generated title: Project Title
+2026-12-28 00:30:55,758 | INFO | Generated description: A real-time context state viewer for MCP servers to monitor and debug model context management efficiently, helping researchers and developers identify and resolve issues in their workflows.
+2026-12-28 00:30:55,760 | INFO | Running Category Validation Agent...
+2026-12-28 00:32:38,487 | INFO | Selected Category: Model Context Protocol (MCP) Server Dev
+2026-12-28 00:32:38,487 | INFO | Actual Category: Model Context Protocol (MCP) Server Dev
+2026-12-28 00:32:38,488 | INFO | Category Relevance: 100%
+2026-12-28 00:32:38,488 | INFO | Category Status: MATCH
+2026-12-28 00:32:38,489 | INFO | Category Reason: The project is primarily about developing a real-time context state viewer for MCP servers to monitor and debug model context management. This directly aligns with the selected category, which focuses on implementing the Model Context Protocol (MCP) Server Dev. The primary functionality is the MCP protocol's implementation, and the project's purpose matches exactly with the selected category.
+2026-12-28 00:32:38,489 | INFO | Running Project Difficulty Evaluation Agent...
+2026-12-28 00:34:24,927 | ERROR | Difficulty evaluation failed. Rejecting current idea.
+Traceback (most recent call last):
+  File "C:\Navneet\Code\Project\What-Project-I-Do\backend\app\agent\agent.py", line 407, in evaluate_project_difficulty
+    raise ValueError(
+ValueError: Project use cases must contain 3 to 5 items.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Navneet\Code\Project\What-Project-I-Do\backend\app\agent\pipeline.py", line 383, in run_agent_pipeline
+    difficulty_result = evaluate_project_difficulty(idea)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Navneet\Code\Project\What-Project-I-Do\backend\app\agent\agent.py", line 525, in evaluate_project_difficulty
+    raise ServiceError(
+app.agent.agent.ServiceError: Invalid project evaluation response: Project use cases must contain 3 to 5 items.
+2026-12-28 00:34:24,934 | WARNING | Generating another idea...
+2026-12-28 00:34:24,934 | INFO | ------------------------------------------------------------
+2026-12-28 00:34:24,934 | INFO | Generation attempt: 3
+2026-12-28 00:34:24,934 | INFO | ------------------------------------------------------------
+2026-12-28 00:35:24,364 | INFO | Generated title: Project Title
+2026-12-28 00:35:24,364 | INFO | Generated description: A real-time context state viewer for MCP servers to monitor and debug model context management efficiently, helping researchers and developers identify and resolve issues in their workflows.
+2026-12-28 00:35:24,364 | INFO | Running Category Validation Agent...
+2026-12-28 00:36:58,569 | INFO | Selected Category: Model Context Protocol (MCP) Server Dev
+2026-12-28 00:36:58,569 | INFO | Actual Category: Model Context Protocol (MCP) Server Dev
+2026-12-28 00:36:58,569 | INFO | Category Relevance: 90%
+2026-12-28 00:36:58,569 | INFO | Category Status: MATCH
+2026-12-28 00:36:58,569 | INFO | Category Reason: The project's primary purpose is to develop a real-time context state viewer for MCP servers, which directly aligns with the 'Model Context Protocol (MCP) Server Dev' category. The core functionality involves monitoring and debugging model context management, which is the primary objective of the MCP Server Dev category. Supporting features like visualization and debugging tools enhance the primary purpose without altering it. The project does not fall under other categories like Data Science & Analytics or Automation as its primary focus.
+2026-12-28 00:36:58,571 | INFO | Running Project Difficulty Evaluation Agent...
+2026-12-28 00:38:08,763 | ERROR | Difficulty evaluation failed. Rejecting current idea.
+Traceback (most recent call last):
+  File "C:\Navneet\Code\Project\What-Project-I-Do\backend\app\agent\agent.py", line 407, in evaluate_project_difficulty
+    raise ValueError(
+ValueError: Project use cases must contain 3 to 5 items.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Navneet\Code\Project\What-Project-I-Do\backend\app\agent\pipeline.py", line 383, in run_agent_pipeline
+    difficulty_result = evaluate_project_difficulty(idea)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Navneet\Code\Project\What-Project-I-Do\backend\app\agent\agent.py", line 525, in evaluate_project_difficulty
+    raise ServiceError(
+app.agent.agent.ServiceError: Invalid project evaluation response: Project use cases must contain 3 to 5 items.
+2026-12-28 00:38:08,765 | WARNING | Generating another idea...
+2026-12-28 00:38:08,765 | INFO | ------------------------------------------------------------
+2026-12-28 00:38:08,765 | INFO | Generation attempt: 4
+2026-12-28 00:38:08,767 | INFO | ------------------------------------------------------------
+2026-12-28 00:40:06,212 | INFO | Generated title: Project Title
+2026-12-28 00:40:06,214 | INFO | Generated description: A tool that provides real-time insights and actionable recommendations for optimizing model context usage in MCP servers, targeting researchers and developers who need efficient debugging and resource allocation.
+2026-12-28 00:40:06,215 | INFO | Running Category Validation Agent...
+2026-12-28 00:41:37,801 | INFO | Selected Category: Model Context Protocol (MCP) Server Dev
+2026-12-28 00:41:37,801 | INFO | Actual Category: Model Context Protocol (MCP) Server Dev
+2026-12-28 00:41:37,801 | INFO | Category Relevance: 90%
+2026-12-28 00:41:37,801 | INFO | Category Status: MATCH
+2026-12-28 00:41:37,806 | INFO | Category Reason: The project's primary purpose is to develop a server that optimizes model context usage in MCP servers. The core functionality aligns directly with the selected category, as it involves creating and managing MCP servers for specific optimization tasks. Supporting features like real-time insights and recommendations enhance the primary functionality without altering the primary purpose. The project does not fall under any other category, making the selected category the exact match.
+2026-12-28 00:41:37,806 | INFO | Running Project Difficulty Evaluation Agent...
+2026-12-28 00:43:27,605 | INFO | Difficulty Result: {'difficulty_level': 'HARD', 'difficulty_score': 75, 'difficulty_reason': 'The project involves complex AI/ML integration, real-time data processing, and multi-module architecture. Implementing efficient resource allocation and debugging tools requires advanced algorithms, distributed systems, and robust API design. The integration of AI for model context optimization adds layers of complexity, including training models, handling dynamic data, and ensuring scalability and performance.', 'impact_level': 'VERY HIGH', 'real_world_impact': 'The project addresses a critical real-world problem for researchers and developers in optimizing model context usage, which directly impacts their efficiency and resource allocation. By providing real-time insights and actionable recommendations, the tool can significantly reduce debugging time, improve model performance, and enable more effective experimentation. The target users are specific (researchers and developers) but the benefits are broad, as the tool can be adapted for various domains requiring efficient model management.', 'project_use_cases': ['Use case 1: Real-time Model Context Optimization - A researcher uses the tool to monitor and adjust model parameters in real-time, receiving immediate feedback on how changes affect performance. This helps them debug complex models and optimize resource usage without manual intervention.', "Use case 2: Debugging Assistance - A developer encounters unexpected behavior in a model and uses the tool's recommendations to identify the root cause, such as inefficient memory usage or suboptimal hyperparameters. The tool provides step-by-step suggestions to resolve the issue quickly.", 'Use case 3: Resource Allocation Strategy - A team of developers uses the tool to analyze historical data and generate recommendations for optimal resource allocation across multiple models. This helps them balance computational demands and ensure efficient use of server resources.'], 'estimated_working_hours_per_day': 7, 'development_hours_without_ai': 120, 'development_time_without_ai': '17 days and 1 hour', 'development_hours_with_ai': 100, 'development_time_with_ai': '14 days and 2 hours', 'development_time_reason': 'The project requires significant time for system architecture design, AI/ML model integration, real-time data processing, and robust API development. Without AI assistance, a single developer must manually handle all these tasks, including designing the database, implementing the frontend/backend, and ensuring scalability. With AI assistance, tasks like model training, data processing, and some testing are automated, reducing manual effort but still requiring substantial work. The complexity of integrating AI for dynamic model context optimization and ensuring real-time performance adds to the overall effort.', 'time_saved_hours': 20, 'time_saved': '2 days and 6 hours', 'time_saved_percentage': 16.67}
+2026-12-28 00:43:27,607 | INFO | Difficulty Level: HARD
+2026-12-28 00:43:27,607 | INFO | Difficulty Score: 75/100
+2026-12-28 00:43:27,607 | INFO | Difficulty Reason: The project involves complex AI/ML integration, real-time data processing, and multi-module architecture. Implementing efficient resource allocation and debugging tools requires advanced algorithms, distributed systems, and robust API design. The integration of AI for model context optimization adds layers of complexity, including training models, handling dynamic data, and ensuring scalability and performance.
+2026-12-28 00:43:27,609 | INFO | Impact Level: VERY HIGH
+2026-12-28 00:43:27,609 | INFO | Real World Impact: The project addresses a critical real-world problem for researchers and developers in optimizing model context usage, which directly impacts their efficiency and resource allocation. By providing real-time insights and actionable recommendations, the tool can significantly reduce debugging time, improve model performance, and enable more effective experimentation. The target users are specific (researchers and developers) but the benefits are broad, as the tool can be adapted for various domains requiring efficient model management.
+2026-12-28 00:43:27,609 | INFO | Project Use Cases:
+2026-12-28 00:43:27,609 | INFO | 1. Use case 1: Real-time Model Context Optimization - A researcher uses the tool to monitor and adjust model parameters in real-time, receiving immediate feedback on how changes affect performance. This helps them debug complex models and optimize resource usage without manual intervention.
+2026-12-28 00:43:27,611 | INFO | 2. Use case 2: Debugging Assistance - A developer encounters unexpected behavior in a model and uses the tool's recommendations to identify the root cause, such as inefficient memory usage or suboptimal hyperparameters. The tool provides step-by-step suggestions to resolve the issue quickly.
+2026-12-28 00:43:27,611 | INFO | 3. Use case 3: Resource Allocation Strategy - A team of developers uses the tool to analyze historical data and generate recommendations for optimal resource allocation across multiple models. This helps them balance computational demands and ensure efficient use of server resources.
+2026-12-28 00:43:27,611 | INFO | Development Hours Without AI: 120
+2026-12-28 00:43:27,611 | INFO | Development Time Without AI: 17 days and 1 hour
+2026-12-28 00:43:27,611 | INFO | Development Hours With AI: 100
+2026-12-28 00:43:27,611 | INFO | Development Time With AI: 14 days and 2 hours
+2026-12-28 00:43:27,611 | INFO | Time Saved: 20 hours (2 days and 6 hours)
+2026-12-28 00:43:27,611 | INFO | Time Saved Percentage: 16.67%
+2026-12-28 00:43:27,615 | INFO | Development Time Reason: The project requires significant time for system architecture design, AI/ML model integration, real-time data processing, and robust API development. Without AI assistance, a single developer must manually handle all these tasks, including designing the database, implementing the frontend/backend, and ensuring scalability. With AI assistance, tasks like model training, data processing, and some testing are automated, reducing manual effort but still requiring substantial work. The complexity of integrating AI for dynamic model context optimization and ensuring real-time performance adds to the overall effort.
+2026-12-28 00:43:27,615 | INFO | Evaluating idea similarity...
+2026-12-28 00:48:13,424 | INFO | Conceptual Similarity: 80%
+2026-12-28 00:48:13,427 | INFO | Similarity Status: REJECT
+2026-12-28 00:48:13,427 | INFO | Similarity Reason: The similarity percentage is 80%, which is greater than 40%, leading to REJECT.
+2026-12-28 00:48:13,427 | INFO | Vector Similarity: 73.96%
+2026-12-28 00:48:13,693 | INFO | Excel log created at row: 21
+2026-12-28 00:48:13,693 | WARNING | Idea rejected! Similarity is above 40%.
+2026-12-28 00:48:13,693 | INFO | Generating another idea...
+2026-12-28 00:48:13,693 | INFO | ------------------------------------------------------------
+2026-12-28 00:48:13,693 | INFO | Generation attempt: 5
+2026-12-28 00:48:13,693 | INFO | ------------------------------------------------------------
+2026-12-28 00:50:01,795 | INFO | Generated title: Project Title
+2026-12-28 00:50:01,797 | INFO | Generated description: A tool that allows users to create and manage custom context templates for MCP servers, enabling efficient model context switching and workflow optimization.
+2026-12-28 00:50:01,797 | INFO | Running Category Validation Agent...
+2026-12-28 00:52:16,251 | INFO | Selected Category: Model Context Protocol (MCP) Server Dev
+2026-12-28 00:52:16,253 | INFO | Actual Category: Model Context Protocol (MCP) Server Dev
+2026-12-28 00:52:16,253 | INFO | Category Relevance: 90%
+2026-12-28 00:52:16,253 | INFO | Category Status: MATCH
+2026-12-28 00:52:16,253 | INFO | Category Reason: The project's primary purpose is to develop a server that manages custom context templates for MCP protocols, enabling efficient model context switching and workflow optimization. This directly aligns with the core functionality of the selected category, which focuses on creating and managing context templates for MCP servers. The primary functionality is server development, and the project's focus is on the protocol's server-side implementation, not general application features. The relevance score is high as the selected category accurately describes the project's primary objective.
+2026-12-28 00:52:16,253 | INFO | Running Project Difficulty Evaluation Agent...
+2026-12-28 00:53:54,682 | INFO | Difficulty Result: {'difficulty_level': 'MEDIUM', 'difficulty_score': 45, 'difficulty_reason': 'The project involves creating custom context templates for MCP servers, requiring understanding of server architecture, template management, and workflow optimization. Technical complexity includes frontend/backend development, database design, and API integration. AI/ML is not applicable, but infrastructure and component interconnectivity add to the difficulty.', 'impact_level': 'VERY HIGH', 'real_world_impact': 'The project addresses a significant real-world problem by enabling efficient model context switching and workflow optimization in MCP servers. Target users include system administrators and developers managing complex workflows. Practical benefits include reduced manual configuration, improved productivity, and enhanced workflow efficiency. The problem is meaningful and can benefit a broad audience.', 'project_use_cases': ['Create a custom context template for a specific model to streamline model switching in MCP servers.', 'Manage multiple context templates with tags and permissions to organize workflow steps.', 'Switch between different context templates to optimize model execution and workflow performance.'], 'estimated_working_hours_per_day': 7, 'development_hours_without_ai': 80, 'development_time_without_ai': '11 days and 3 hours', 'development_hours_with_ai': 60, 'development_time_with_ai': '8 days and 4 hours', 'development_time_reason': "The project requires manual development for frontend, backend, database, and API integration. Without AI, a single developer would spend 80 hours on these tasks. With AI assistance, tasks like code generation, debugging, and documentation are automated, reducing manual effort to 60 hours. Key components like security and testing still require manual work. Assumptions include the developer's skill level and the availability of AI tools for specific tasks.", 'time_saved_hours': 20, 'time_saved': '2 days and 6 hours', 'time_saved_percentage': 25.0}
+2026-12-28 00:53:54,682 | INFO | Difficulty Level: MEDIUM
+2026-12-28 00:53:54,682 | INFO | Difficulty Score: 45/100
+2026-12-28 00:53:54,682 | INFO | Difficulty Reason: The project involves creating custom context templates for MCP servers, requiring understanding of server architecture, template management, and workflow optimization. Technical complexity includes frontend/backend development, database design, and API integration. AI/ML is not applicable, but infrastructure and component interconnectivity add to the difficulty.
+2026-12-28 00:53:54,682 | INFO | Impact Level: VERY HIGH
+2026-12-28 00:53:54,682 | INFO | Real World Impact: The project addresses a significant real-world problem by enabling efficient model context switching and workflow optimization in MCP servers. Target users include system administrators and developers managing complex workflows. Practical benefits include reduced manual configuration, improved productivity, and enhanced workflow efficiency. The problem is meaningful and can benefit a broad audience.
+2026-12-28 00:53:54,682 | INFO | Project Use Cases:
+2026-12-28 00:53:54,682 | INFO | 1. Create a custom context template for a specific model to streamline model switching in MCP servers.
+2026-12-28 00:53:54,682 | INFO | 2. Manage multiple context templates with tags and permissions to organize workflow steps.
+2026-12-28 00:53:54,682 | INFO | 3. Switch between different context templates to optimize model execution and workflow performance.
+2026-12-28 00:53:54,682 | INFO | Development Hours Without AI: 80
+2026-12-28 00:53:54,682 | INFO | Development Time Without AI: 11 days and 3 hours
+2026-12-28 00:53:54,682 | INFO | Development Hours With AI: 60
+2026-12-28 00:53:54,682 | INFO | Development Time With AI: 8 days and 4 hours
+2026-12-28 00:53:54,682 | INFO | Time Saved: 20 hours (2 days and 6 hours)
+2026-12-28 00:53:54,682 | INFO | Time Saved Percentage: 25.0%
+2026-12-28 00:53:54,682 | INFO | Development Time Reason: The project requires manual development for frontend, backend, database, and API integration. Without AI, a single developer would spend 80 hours on these tasks. With AI assistance, tasks like code generation, debugging, and documentation are automated, reducing manual effort to 60 hours. Key components like security and testing still require manual work. Assumptions include the developer's skill level and the availability of AI tools for specific tasks.
+2026-12-28 00:53:54,682 | INFO | Evaluating idea similarity...
+2026-12-28 00:55:11,887 | INFO | Conceptual Similarity: 50%
+2026-12-28 00:55:11,887 | INFO | Similarity Status: REJECT
+2026-12-28 00:55:11,887 | INFO | Similarity Reason: The similarity percentage is 50%, which exceeds the 40% threshold. Therefore, the project is rejected.
+2026-12-28 00:55:11,887 | INFO | Vector Similarity: 72.65%
+2026-12-28 00:55:12,214 | INFO | Excel log created at row: 22
+2026-12-28 00:55:12,214 | WARNING | Idea rejected! Similarity is above 40%.
+2026-12-28 00:55:12,224 | INFO | Generating another idea...
+2026-12-28 00:55:12,224 | INFO | ------------------------------------------------------------
+2026-12-28 00:55:12,226 | INFO | Generation attempt: 6
+2026-12-28 00:55:12,226 | INFO | ------------------------------------------------------------
+2026-12-28 00:58:26,528 | INFO | Generated title: Project Title
+2026-12-28 00:58:26,528 | INFO | Generated description: A real-time insight and actionable recommendation dashboard for optimizing model context usage in MCP servers, targeting researchers and developers seeking efficient debugging and resource allocation.
+2026-12-28 00:58:26,528 | INFO | Running Category Validation Agent...
+2026-12-28 00:59:55,638 | INFO | Selected Category: Model Context Protocol (MCP) Server Dev
+2026-12-28 00:59:55,638 | INFO | Actual Category: Model Context Protocol (MCP) Server Dev
+2026-12-28 00:59:55,638 | INFO | Category Relevance: 95%
+2026-12-28 00:59:55,638 | INFO | Category Status: MATCH
+2026-12-28 00:59:55,640 | INFO | Category Reason: The project's primary purpose is to develop a real-time insight and actionable recommendation dashboard for optimizing model context usage in MCP servers. This directly aligns with the 'Model Context Protocol (MCP) Server Dev' category, as the project focuses on creating a server-side tool for managing and optimizing model context within the MCP framework. The core functionality involves data processing, real-time analysis, and generating recommendations, which are specifically tailored to the MCP Server Dev category. Supporting features like dashboards and recommendations do not alter the primary purpose, ensuring a perfect match.
+2026-12-28 00:59:55,640 | INFO | Running Project Difficulty Evaluation Agent...
+2026-12-28 01:01:33,901 | ERROR | Difficulty evaluation failed. Rejecting current idea.
+Traceback (most recent call last):
+  File "C:\Navneet\Code\Project\What-Project-I-Do\backend\app\agent\agent.py", line 407, in evaluate_project_difficulty
+    raise ValueError(
+ValueError: Project use cases must contain 3 to 5 items.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Navneet\Code\Project\What-Project-I-Do\backend\app\agent\pipeline.py", line 383, in run_agent_pipeline
+    difficulty_result = evaluate_project_difficulty(idea)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Navneet\Code\Project\What-Project-I-Do\backend\app\agent\agent.py", line 525, in evaluate_project_difficulty
+    raise ServiceError(
+app.agent.agent.ServiceError: Invalid project evaluation response: Project use cases must contain 3 to 5 items.
+2026-12-28 01:01:33,918 | WARNING | Generating another idea...
+2026-12-28 01:01:33,918 | INFO | ------------------------------------------------------------
+2026-12-28 01:01:33,918 | INFO | Generation attempt: 7
+2026-12-28 01:01:33,918 | INFO | ------------------------------------------------------------
+2026-12-28 01:04:24,249 | INFO | Generated title: Project Title
+2026-12-28 01:04:24,249 | INFO | Generated description: Develop an industry-specific context template manager for MCP servers that integrates with IoT sensors to provide real-time data processing and customized model context management for agricultural research.
+2026-12-28 01:04:24,251 | INFO | Running Category Validation Agent...
+2026-12-28 01:06:16,224 | INFO | Selected Category: Model Context Protocol (MCP) Server Dev
+2026-12-28 01:06:16,224 | INFO | Actual Category: Model Context Protocol (MCP) Server Dev
+2026-12-28 01:06:16,224 | INFO | Category Relevance: 95%
+2026-12-28 01:06:16,226 | INFO | Category Status: MATCH
+2026-12-28 01:06:16,226 | INFO | Category Reason: The project's primary purpose is to develop a MCP server that manages context templates, integrates with IoT sensors for real-time data processing, and supports agricultural research. The core functionality lies in MCP server development, with IoT integration and context management as supporting features. The selected category directly aligns with the project's primary objective, and the relevance score reflects the high accuracy of this match.
+2026-12-28 01:06:16,226 | INFO | Running Project Difficulty Evaluation Agent...
+2026-12-28 01:07:52,715 | INFO | Difficulty Result: {'difficulty_level': 'HARD', 'difficulty_score': 75, 'difficulty_reason': 'The project involves complex integration with IoT sensors, real-time data processing, and AI/ML for context management. Key challenges include handling high-volume data streams, ensuring real-time processing, and building a scalable infrastructure. The combination of these elements requires advanced technical expertise and careful architecture design.', 'impact_level': 'HIGH', 'real_world_impact': 'The project addresses a critical need in agricultural research by enabling real-time data processing and customized model context management. It helps researchers optimize crop management, monitor environmental conditions, and improve data-driven decision-making. The practical benefits include enhanced efficiency, accuracy, and scalability in agricultural operations, with potential for broader adoption in precision farming and IoT-enabled agriculture.', 'project_use_cases': ['Use case 1: Real-time Environmental Monitoring - Farmers use the template manager to collect and analyze data from IoT sensors monitoring soil moisture, temperature, and humidity. The system dynamically adjusts model parameters to optimize irrigation schedules, improving crop yields and resource efficiency.', "Use case 2: Customized Model Context Management - Researchers develop and deploy models for specific crop varieties, leveraging the template manager's ability to store and retrieve context data from IoT sensors. This allows for tailored agricultural strategies that adapt to local conditions and seasonal changes.", 'Use case 3: Integration with Existing Systems - The template manager is integrated with legacy agricultural software and IoT platforms, enabling seamless data flow and real-time updates. This facilitates data-driven insights and reduces manual data entry, improving operational efficiency.'], 'estimated_working_hours_per_day': 7, 'development_hours_without_ai': 120, 'development_time_without_ai': '17 days and 1 hour', 'development_hours_with_ai': 80, 'development_time_with_ai': '11 days and 3 hours', 'development_time_reason': "The project requires significant technical expertise to integrate IoT sensors, implement real-time data processing, and develop AI/ML models for context management. Without AI assistance, manual coding, debugging, and testing of complex integrations are necessary, leading to higher development hours. With AI assistance, tasks like API development, data processing, and model training are optimized, reducing manual effort. However, critical components such as infrastructure scaling and security measures still require manual work. Assumptions include the developer's proficiency in IoT and AI, and the need for extensive testing to ensure production readiness.", 'time_saved_hours': 40, 'time_saved': '5 days and 5 hours', 'time_saved_percentage': 33.33}
+2026-12-28 01:07:52,718 | INFO | Difficulty Level: HARD
+2026-12-28 01:07:52,718 | INFO | Difficulty Score: 75/100
+2026-12-28 01:07:52,718 | INFO | Difficulty Reason: The project involves complex integration with IoT sensors, real-time data processing, and AI/ML for context management. Key challenges include handling high-volume data streams, ensuring real-time processing, and building a scalable infrastructure. The combination of these elements requires advanced technical expertise and careful architecture design.
+2026-12-28 01:07:52,718 | INFO | Impact Level: HIGH
+2026-12-28 01:07:52,718 | INFO | Real World Impact: The project addresses a critical need in agricultural research by enabling real-time data processing and customized model context management. It helps researchers optimize crop management, monitor environmental conditions, and improve data-driven decision-making. The practical benefits include enhanced efficiency, accuracy, and scalability in agricultural operations, with potential for broader adoption in precision farming and IoT-enabled agriculture.
+2026-12-28 01:07:52,718 | INFO | Project Use Cases:
+2026-12-28 01:07:52,718 | INFO | 1. Use case 1: Real-time Environmental Monitoring - Farmers use the template manager to collect and analyze data from IoT sensors monitoring soil moisture, temperature, and humidity. The system dynamically adjusts model parameters to optimize irrigation schedules, improving crop yields and resource efficiency.
+2026-12-28 01:07:52,723 | INFO | 2. Use case 2: Customized Model Context Management - Researchers develop and deploy models for specific crop varieties, leveraging the template manager's ability to store and retrieve context data from IoT sensors. This allows for tailored agricultural strategies that adapt to local conditions and seasonal changes.
+2026-12-28 01:07:52,723 | INFO | 3. Use case 3: Integration with Existing Systems - The template manager is integrated with legacy agricultural software and IoT platforms, enabling seamless data flow and real-time updates. This facilitates data-driven insights and reduces manual data entry, improving operational efficiency.
+2026-12-28 01:07:52,723 | INFO | Development Hours Without AI: 120
+2026-12-28 01:07:52,723 | INFO | Development Time Without AI: 17 days and 1 hour
+2026-12-28 01:07:52,723 | INFO | Development Hours With AI: 80
+2026-12-28 01:07:52,723 | INFO | Development Time With AI: 11 days and 3 hours
+2026-12-28 01:07:52,723 | INFO | Time Saved: 40 hours (5 days and 5 hours)
+2026-12-28 01:07:52,723 | INFO | Time Saved Percentage: 33.33%
+2026-12-28 01:07:52,723 | INFO | Development Time Reason: The project requires significant technical expertise to integrate IoT sensors, implement real-time data processing, and develop AI/ML models for context management. Without AI assistance, manual coding, debugging, and testing of complex integrations are necessary, leading to higher development hours. With AI assistance, tasks like API development, data processing, and model training are optimized, reducing manual effort. However, critical components such as infrastructure scaling and security measures still require manual work. Assumptions include the developer's proficiency in IoT and AI, and the need for extensive testing to ensure production readiness.
+2026-12-28 01:07:52,723 | INFO | Evaluating idea similarity...
+2026-12-28 01:10:26,519 | INFO | Conceptual Similarity: 60%
+2026-12-28 01:10:26,519 | INFO | Similarity Status: REJECT
+2026-12-28 01:10:26,519 | INFO | Similarity Reason: No decision reason provided.
+2026-12-28 01:10:26,519 | INFO | Vector Similarity: 70.12%
+2026-12-28 01:10:26,685 | INFO | Excel log created at row: 23
+2026-12-28 01:10:26,685 | WARNING | Idea rejected! Similarity is above 40%.
+2026-12-28 01:10:26,685 | INFO | Generating another idea...
+2026-12-28 01:10:26,685 | INFO | ------------------------------------------------------------
+2026-12-28 01:10:26,685 | INFO | Generation attempt: 8
+2026-12-28 01:10:26,685 | INFO | ------------------------------------------------------------
+2026-12-28 01:12:28,057 | INFO | Generated title: Project Title
+2026-12-28 01:12:28,059 | INFO | Generated description: A tool that provides real-time insights and actionable recommendations for optimizing model context usage in MCP servers, targeting researchers and developers who need efficient debugging and resource allocation.
+2026-12-28 01:12:28,062 | INFO | Running Category Validation Agent...
+2026-12-28 01:13:44,737 | INFO | Selected Category: Model Context Protocol (MCP) Server Dev
+2026-12-28 01:13:44,737 | INFO | Actual Category: Model Context Protocol (MCP) Server Dev
+2026-12-28 01:13:44,739 | INFO | Category Relevance: 95%
+2026-12-28 01:13:44,739 | INFO | Category Status: MATCH
+2026-12-28 01:13:44,739 | INFO | Category Reason: The project's primary purpose is to develop a server tool for optimizing model context usage in MCP servers, which directly aligns with the selected category. The focus is on protocol development and server-side operations, not on data analysis, BI, or other unrelated categories. The tool's functionality is specifically about MCP server optimization, making it a direct match for the selected category.
+2026-12-28 01:13:44,739 | INFO | Running Project Difficulty Evaluation Agent...
+2026-12-28 01:15:14,713 | INFO | Difficulty Result: {'difficulty_level': 'HARD', 'difficulty_score': 75, 'difficulty_reason': 'The project involves complex AI/ML integrations, multiple backend components, and real-time data processing, requiring advanced technical expertise and careful architecture design. The integration of AI models for model context optimization adds significant complexity, especially with the need for efficient resource allocation and real-time insights, which demands a high level of technical proficiency and careful planning.', 'impact_level': 'VERY HIGH', 'real_world_impact': 'The project addresses a critical real-world problem for researchers and developers in machine learning, where optimizing model context usage is essential for efficient debugging and resource allocation. By providing real-time insights and actionable recommendations, the tool can significantly improve productivity, reduce computational costs, and enhance the performance of machine learning models. The practical benefits include time savings, better resource management, and improved model accuracy, making it a valuable solution for the target users.', 'project_use_cases': ['Real-time Model Context Monitoring: Researchers and developers use the tool to monitor and analyze the current state of model context in MCP servers, identifying inefficiencies and areas for optimization. This helps in debugging complex issues and improving the overall performance of machine learning models.', 'Dynamic Resource Allocation Recommendations: The tool generates actionable recommendations for allocating computational resources based on real-time data, enabling users to optimize their workflows and reduce unnecessary resource consumption.', 'Comparative Model Context Analysis: Developers can compare different model contexts to evaluate their impact on performance, helping them make informed decisions about which contexts to use in their applications.'], 'estimated_working_hours_per_day': 7, 'development_hours_without_ai': 120, 'development_time_without_ai': '17 days and 1 hour', 'development_hours_with_ai': 80, 'development_time_with_ai': '11 days and 3 hours', 'development_time_reason': 'The project requires complex AI/ML integrations, real-time data processing, and a robust backend architecture, which are challenging tasks even with AI assistance. The AI can help with some aspects like model training or data processing, but the majority of the development time is spent on designing the system, implementing the backend, and ensuring the AI components work seamlessly. Manual work is required for database design, frontend development, and ensuring all components integrate correctly. The AI assists with code generation and some testing, but the developer must handle the rest, leading to the estimated hours.', 'time_saved_hours': 40, 'time_saved': '5 days and 5 hours', 'time_saved_percentage': 33.33}
+2026-12-28 01:15:14,716 | INFO | Difficulty Level: HARD
+2026-12-28 01:15:14,716 | INFO | Difficulty Score: 75/100
+2026-12-28 01:15:14,716 | INFO | Difficulty Reason: The project involves complex AI/ML integrations, multiple backend components, and real-time data processing, requiring advanced technical expertise and careful architecture design. The integration of AI models for model context optimization adds significant complexity, especially with the need for efficient resource allocation and real-time insights, which demands a high level of technical proficiency and careful planning.
+2026-12-28 01:15:14,716 | INFO | Impact Level: VERY HIGH
+2026-12-28 01:15:14,716 | INFO | Real World Impact: The project addresses a critical real-world problem for researchers and developers in machine learning, where optimizing model context usage is essential for efficient debugging and resource allocation. By providing real-time insights and actionable recommendations, the tool can significantly improve productivity, reduce computational costs, and enhance the performance of machine learning models. The practical benefits include time savings, better resource management, and improved model accuracy, making it a valuable solution for the target users.
+2026-12-28 01:15:14,716 | INFO | Project Use Cases:
+2026-12-28 01:15:14,716 | INFO | 1. Real-time Model Context Monitoring: Researchers and developers use the tool to monitor and analyze the current state of model context in MCP servers, identifying inefficiencies and areas for optimization. This helps in debugging complex issues and improving the overall performance of machine learning models.
+2026-12-28 01:15:14,716 | INFO | 2. Dynamic Resource Allocation Recommendations: The tool generates actionable recommendations for allocating computational resources based on real-time data, enabling users to optimize their workflows and reduce unnecessary resource consumption.
+2026-12-28 01:15:14,716 | INFO | 3. Comparative Model Context Analysis: Developers can compare different model contexts to evaluate their impact on performance, helping them make informed decisions about which contexts to use in their applications.
+2026-12-28 01:15:14,716 | INFO | Development Hours Without AI: 120
+2026-12-28 01:15:14,716 | INFO | Development Time Without AI: 17 days and 1 hour
+2026-12-28 01:15:14,716 | INFO | Development Hours With AI: 80
+2026-12-28 01:15:14,716 | INFO | Development Time With AI: 11 days and 3 hours
+2026-12-28 01:15:14,721 | INFO | Time Saved: 40 hours (5 days and 5 hours)
+2026-12-28 01:15:14,721 | INFO | Time Saved Percentage: 33.33%
+2026-12-28 01:15:14,721 | INFO | Development Time Reason: The project requires complex AI/ML integrations, real-time data processing, and a robust backend architecture, which are challenging tasks even with AI assistance. The AI can help with some aspects like model training or data processing, but the majority of the development time is spent on designing the system, implementing the backend, and ensuring the AI components work seamlessly. Manual work is required for database design, frontend development, and ensuring all components integrate correctly. The AI assists with code generation and some testing, but the developer must handle the rest, leading to the estimated hours.
+2026-12-28 01:15:14,721 | INFO | Evaluating idea similarity...
+2026-12-28 01:19:05,895 | INFO | Conceptual Similarity: 40%
+2026-12-28 01:19:05,897 | INFO | Similarity Status: ACCEPT
+2026-12-28 01:19:05,897 | INFO | Similarity Reason: The highest conceptual similarity is 40%, which meets the ACCEPT condition.
+2026-12-28 01:19:05,897 | INFO | Vector Similarity: 73.96%
+2026-12-28 01:19:06,592 | INFO | Excel log created at row: 24
+2026-12-28 01:19:06,592 | INFO | IDEA PASSED CATEGORY AND SIMILARITY EVALUATION.
+2026-12-28 01:19:06,593 | INFO | Attempting to save accepted idea to PostgreSQL...
+2026-12-28 01:19:06,712 | INFO | Saved idea: Project Title
+2026-12-28 01:19:06,712 | INFO | PostgreSQL Idea ID: bd5d635d-5fde-478b-88f8-8da07185c799
+2026-12-28 01:19:06,712 | INFO | POSTGRESQL SAVE SUCCESSFUL.
+2026-12-28 01:19:07,065 | INFO | Excel log updated with PostgreSQL Idea ID.
+2026-12-28 01:19:07,345 | INFO | Accepted idea indexed in ChromaDB.
+2026-12-28 01:19:07,351 | INFO | IDEA SAVED SUCCESSFULLY.
+2026-12-28 01:19:07,351 | INFO | ============================================================
+2026-12-28 01:19:07,351 | INFO | AGENT PIPELINE COMPLETED SUCCESSFULLY
+2026-12-28 01:19:07,351 | INFO | ============================================================
+2026-12-28 01:19:07,351 | INFO | Database session closed.

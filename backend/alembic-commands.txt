@@ -1,0 +1,8 @@
+alembic revision --autogenerate -m "create category table"
+alembic revision -m "add user and idea table"
+alembic upgrade head
+alembic current
+alembic hisory
+python -c "from app.core.db import Base; from app.models import *; print(Base.metadata.tables.keys())"
+for /d /r %i in (__pycache__) do @if exist "%i" rd /s /q "%i"
+tree /F

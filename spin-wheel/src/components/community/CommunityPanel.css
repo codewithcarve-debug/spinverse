@@ -1,0 +1,32 @@
+.community-view-all {
+  display: flex;
+  justify-content: center;
+  padding: 18px 0 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  margin-top: 10px;
+}
+
+.community-view-all button {
+  background: transparent;
+  border: 1px solid #ff7900;
+  color: #ff7900;
+  border-radius: 6px;
+  padding: 9px 20px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.community-view-all button:hover {
+  background: #ff7900;
+  color: #fff;
+}
+
+
+.community-list-info {
+  font-size: 12px;
+  color: #999;
+  margin-bottom: 12px;
+  padding: 10px 15px 0px;
+}

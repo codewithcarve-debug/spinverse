@@ -1,0 +1,22 @@
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+class Settings:
+    APP_NAME = os.getenv("APP_NAME", "Spinverse API")
+    DATABASE_URL = os.getenv("DATABASE_URL")
+    SECRET_KEY = os.getenv("SECRET_KEY")
+    ALGORITHM = os.getenv("ALGORITHM", "HS256")
+    ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
+    MODEL = os.getenv("MODEL")
+    IDEA_SIMILARITY_THRESHOLD = int(os.getenv("IDEA_SIMILARITY_THRESHOLD"))
+
+settings = Settings()
+
+if not settings.DATABASE_URL:
+    raise ValueError("DATABASE_URL is missing. Configure it in .env")
+
+if not settings.SECRET_KEY or settings.SECRET_KEY == "replace_with_a_long_random_secret":
+    raise ValueError("Set a strong SECRET_KEY in .env before starting the API")
