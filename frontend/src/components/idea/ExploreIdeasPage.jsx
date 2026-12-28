@@ -13,17 +13,13 @@ const getDescription = (idea) =>
     idea.idea_description ||
     "No description available.";
 
-const getCreator = (idea) => {
-    return idea.username ||
-        idea.name ||
-        "Unknown";
-};
+const getCreator = (idea) =>
+    idea.username || idea.name || "Unknown";
 
-const getSource = (idea) => {
-    return idea.user_category.toLowerCase() === "user"
+const getSource = (idea) =>
+    idea.user_category.toLowerCase() === "user"
         ? "subscriber"
         : "ai";
-};
 
 const getCategory = (idea) => idea.category || "Other";
 
@@ -31,6 +27,7 @@ export default function ExploreIdeasPage({ ideas = [], onSelectIdea }) {
     const [search, setSearch] = useState("");
     const [sourceFilter, setSourceFilter] = useState("all");
     const [categoryFilter, setCategoryFilter] = useState("all");
+    const [statusFilter, setStatusFilter] = useState("all");
     const [currentPage, setCurrentPage] = useState(1);
 
     const firstIdeaRef = useRef(null);
@@ -56,15 +53,33 @@ export default function ExploreIdeasPage({ ideas = [], onSelectIdea }) {
                 .includes(search.toLowerCase());
 
             const matchesSource =
-                sourceFilter === "all" || getSource(idea) === sourceFilter;
+                sourceFilter === "all" ||
+                getSource(idea) === sourceFilter;
 
             const matchesCategory =
                 categoryFilter === "all" ||
                 getCategory(idea) === categoryFilter;
 
-            return matchesSearch && matchesSource && matchesCategory;
+            const matchesStatus =
+                statusFilter === "all" ||
+                (statusFilter === "completed"
+                    ? idea.completed === true
+                    : idea.completed === false);
+
+            return (
+                matchesSearch &&
+                matchesSource &&
+                matchesCategory &&
+                matchesStatus
+            );
         });
-    }, [ideas, search, sourceFilter, categoryFilter]);
+    }, [
+        ideas,
+        search,
+        sourceFilter,
+        categoryFilter,
+        statusFilter,
+    ]);
 
     // Get ideas belonging to selected category
     const categoryIdeas = useMemo(() => {
@@ -89,24 +104,36 @@ export default function ExploreIdeasPage({ ideas = [], onSelectIdea }) {
     };
 
     // Pagination calculations
-    const totalPages = Math.ceil(filteredIdeas.length / ITEMS_PER_PAGE);
+    const totalPages = Math.ceil(
+        filteredIdeas.length / ITEMS_PER_PAGE
+    );
 
     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
     const endIndex = startIndex + ITEMS_PER_PAGE;
 
-    const paginatedIdeas = filteredIdeas.slice(startIndex, endIndex);
+    const paginatedIdeas = filteredIdeas.slice(
+        startIndex,
+        endIndex
+    );
 
-    const startItem = filteredIdeas.length === 0 ? 0 : startIndex + 1;
-    const endItem = Math.min(endIndex, filteredIdeas.length);
+    const startItem =
+        filteredIdeas.length === 0 ? 0 : startIndex + 1;
+
+    const endItem = Math.min(
+        endIndex,
+        filteredIdeas.length
+    );
 
     // Reset pagination when filters change
     useEffect(() => {
         setCurrentPage(1);
-    }, [search, sourceFilter, categoryFilter]);
+    }, [search, sourceFilter, categoryFilter, statusFilter]);
 
     // Keep page valid if ideas are removed
     useEffect(() => {
-        setCurrentPage((page) => Math.min(page, Math.max(totalPages, 1)));
+        setCurrentPage((page) =>
+            Math.min(page, Math.max(totalPages, 1))
+        );
     }, [totalPages]);
 
     // Scroll to first idea after pagination changes
@@ -125,11 +152,16 @@ export default function ExploreIdeasPage({ ideas = [], onSelectIdea }) {
         setSearch("");
         setSourceFilter("all");
         setCategoryFilter("all");
+        setStatusFilter("all");
         setCurrentPage(1);
     };
 
     const goToPage = (page) => {
-        if (page >= 1 && page <= totalPages && page !== currentPage) {
+        if (
+            page >= 1 &&
+            page <= totalPages &&
+            page !== currentPage
+        ) {
             shouldScrollRef.current = true;
             setCurrentPage(page);
         }
@@ -178,6 +210,8 @@ export default function ExploreIdeasPage({ ideas = [], onSelectIdea }) {
                 </div>
 
                 <div className="magazine-filters">
+
+                    {/* Source Filter */}
                     <select
                         value={sourceFilter}
                         onChange={(e) => setSourceFilter(e.target.value)}
@@ -187,6 +221,17 @@ export default function ExploreIdeasPage({ ideas = [], onSelectIdea }) {
                         <option value="subscriber">Subscribers</option>
                     </select>
 
+                    {/* Status Filter */}
+                    <select
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value)}
+                    >
+                        <option value="all">All Status</option>
+                        <option value="completed">Completed</option>
+                        <option value="pending">Not Completed</option>
+                    </select>
+
+                    {/* Category Filter */}
                     <select
                         value={categoryFilter}
                         onChange={(e) => setCategoryFilter(e.target.value)}
@@ -211,6 +256,7 @@ export default function ExploreIdeasPage({ ideas = [], onSelectIdea }) {
                     >
                         ✳ Choose Random Idea
                     </button>
+
                 </div>
             </section>
 
@@ -245,7 +291,9 @@ export default function ExploreIdeasPage({ ideas = [], onSelectIdea }) {
                             >
 
                                 <span className="idea-number">
-                                    {String(startIndex + index + 1).padStart(2, "0")}
+                                    {String(
+                                        startIndex + index + 1
+                                    ).padStart(2, "0")}
                                 </span>
 
                                 <div className="idea-main">
@@ -306,8 +354,9 @@ export default function ExploreIdeasPage({ ideas = [], onSelectIdea }) {
                                 ).map((page) => (
                                     <button
                                         key={page}
-                                        className={`pagination-page ${currentPage === page ? "active" : ""
-                                            }`}
+                                        className={`pagination-page ${
+                                            currentPage === page ? "active" : ""
+                                        }`}
                                         onClick={() => goToPage(page)}
                                     >
                                         {page}
