@@ -64,8 +64,6 @@ const getInitialSelectedIdea = () =>
   readJSON(STORAGE_KEYS.selectedIdea, null);
 
 const getInitialPage = () => {
-  console.log(STORAGE_KEYS.activePage);
-
   const page = localStorage.getItem(STORAGE_KEYS.activePage);
 
   if (page === "selected" && getInitialSelectedIdea()) {
@@ -100,40 +98,40 @@ function App() {
 
   // Categories allowed on the spin wheel.
   // Actual wheel items will be taken from API-loaded categories.
-const spin_wheel_include_categoryies = [
-  // AI & Emerging Technologies
-  "AI Agent Dev",
-  "AI Tool",
-  "Gen AI",
-  "RAG (Retrieval-Augmented Generation)",
-  "Natural Language Processing (NLP)",
-  "Machine Learning",
-  "MCP (Model Context Protocol) Server",
-  "Computer Use & Browser Agents",
+  const spin_wheel_include_categoryies = [
+    // AI & Emerging Technologies
+    "AI Agent Dev",
+    "AI Tool",
+    "Gen AI",
+    "RAG (Retrieval-Augmented Generation)",
+    "Natural Language Processing (NLP)",
+    "Machine Learning",
+    "MCP (Model Context Protocol) Server",
+    "Computer Use & Browser Agents",
 
-  // Software & Application Development
-  "Web App",
-  "Mobile App",
-  "SaaS",
-  "Low-Code / No-Code Development",
-  "Mini Project",
-  "Game Dev",
+    // Software & Application Development
+    "Web App",
+    "Mobile App",
+    "SaaS",
+    "Low-Code / No-Code Development",
+    "Mini Project",
+    "Game Dev",
 
-  // Data & Analytics
-  "Data Engineering",
-  "Data Science & Analytics",
-  "Business Intelligence (BI)",
+    // Data & Analytics
+    "Data Engineering",
+    "Data Science & Analytics",
+    "Business Intelligence (BI)",
 
-  // Infrastructure, Security & Automation
-  "DevOps & Cloud",
-  "Cybersecurity",
-  "Automation",
+    // Infrastructure, Security & Automation
+    "DevOps & Cloud",
+    "Cybersecurity",
+    "Automation",
 
-  // Emerging & Other Technologies
-  "Digital Twins",
-  "Blockchain & Web3",
-  "Chatboat",
-];
+    // Emerging & Other Technologies
+    "Digital Twins",
+    "Blockchain & Web3",
+    "Chatboat",
+  ];
 
   // Only categories present in API response and allowlist
   // will be displayed on the wheel.
@@ -163,6 +161,12 @@ const spin_wheel_include_categoryies = [
   const [activePage, setActivePage] = useState(getInitialPage);
   const [showHistory, setShowHistory] = useState(true);
   const [activeTab, setActiveTab] = useState("ai");
+
+  // =================================
+  // RANDOM IDEA SOURCE FILTER
+  // =================================
+
+  const [ideaSourceFilter, setIdeaSourceFilter] = useState("all");
 
   // =================================
   // CHAT
@@ -314,9 +318,9 @@ const spin_wheel_include_categoryies = [
 
         setSelectedCategory((previous) =>
           previous &&
-          !cachedCategories.some(
-            (item) => item.category === previous
-          )
+            !cachedCategories.some(
+              (item) => item.category === previous
+            )
             ? null
             : previous
         );
@@ -342,9 +346,9 @@ const spin_wheel_include_categoryies = [
 
       setSelectedCategory((previous) =>
         previous &&
-        !data.some(
-          (item) => item.category === previous
-        )
+          !data.some(
+            (item) => item.category === previous
+          )
           ? null
           : previous
       );
@@ -394,10 +398,7 @@ const spin_wheel_include_categoryies = [
         ? response
         : response?.data;
 
-      if (
-        !newCategory?.id ||
-        !newCategory?.category
-      ) {
+      if (!newCategory?.id || !newCategory?.category) {
         throw new Error(
           "Invalid category response from server."
         );
@@ -872,16 +873,33 @@ const spin_wheel_include_categoryies = [
     setChatMessages([]);
   };
 
+  // =================================
+  // RANDOM IDEA SELECTION
+  // =================================
+
   const selectRandomIdea = () => {
     const availableIdeas = userIdeas.filter(
-      (idea) =>
-        idea.category === selectedCategory &&
-        !idea.completed
+      (idea) => {
+
+        const matchesCategory = idea.category === selectedCategory;
+        const matchesStatus = !idea.completed;
+
+        const matchesSource = ideaSourceFilter === "all" ||
+          (ideaSourceFilter === "ai" && idea.user_category === "AI") ||
+          (ideaSourceFilter === "user" && idea.user_category === "USER");
+
+        return (
+          matchesCategory &&
+          matchesStatus &&
+          matchesSource
+        );
+      }
     );
 
     if (!availableIdeas.length) {
+      const sourceLabel = ideaSourceFilter === "all" ? "ideas" : ideaSourceFilter === "ai" ? "AI ideas" : "user ideas";
       window.alert(
-        `No incomplete ideas available in ${selectedCategory}.`
+        `No incomplete ${sourceLabel} available in ${selectedCategory}.`
       );
 
       return;
@@ -908,9 +926,9 @@ const spin_wheel_include_categoryies = [
       setSelectedIdea((previous) =>
         previous?.id === idea.id
           ? {
-              ...previous,
-              completed: updatedIdea.completed,
-            }
+            ...previous,
+            completed: updatedIdea.completed,
+          }
           : previous
       );
 
@@ -918,9 +936,9 @@ const spin_wheel_include_categoryies = [
         previous.map((item) =>
           item.id === idea.id
             ? {
-                ...item,
-                completed: updatedIdea.completed,
-              }
+              ...item,
+              completed: updatedIdea.completed,
+            }
             : item
         )
       );
@@ -1118,6 +1136,31 @@ const spin_wheel_include_categoryies = [
                           <p>
                             Ready to discover a random project idea?
                           </p>
+
+                          {/* IDEA SOURCE FILTER */}
+                          <div className="idea-source-filter">
+                            <label htmlFor="ideaSourceFilter">
+                              Choose Idea Source
+                            </label>
+                            <select
+                              id="ideaSourceFilter"
+                              value={ideaSourceFilter}
+                              onChange={(e) =>
+                                setIdeaSourceFilter(e.target.value)
+                              }
+                              disabled={ideasLoading}
+                            >
+                              <option value="all">
+                                All Ideas
+                              </option>
+                              <option value="ai">
+                                AI Ideas
+                              </option>
+                              <option value="user">
+                                User Ideas
+                              </option>
+                            </select>
+                          </div>
 
                           <button
                             className="spin-button"
