@@ -145,7 +145,7 @@ def display_categories(db, logger):
 
 def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
 
-    logger = get_agent_logger()
+    logger = get_agent_logger(folder_name="igea-generator")
 
     db = SessionLocal()
 

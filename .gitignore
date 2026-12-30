@@ -61,9 +61,13 @@ desktop.ini
 models/
 
 # Vector database
-chroma_db/
-vector_db/
+backend/chroma_data/
+backend/vector_db/
 
 # Temporary files
 tmp/
 temp/
+
+
+# Conversation json
+backend/conversations/
