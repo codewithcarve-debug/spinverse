@@ -3,6 +3,9 @@
 .env
 .env.*
 !.env.example
+**/.env
+**/.env.*
+!**/.env.example
 
 # Python
 __pycache__/
@@ -18,8 +21,8 @@ pip-wheel-metadata/
 
 # FastAPI / Logs
 *.log
-logs/
-agent_logs/
+backend/log/
+backend/agent_logs/
 
 # Database
 *.db
@@ -64,10 +67,10 @@ models/
 backend/chroma_data/
 backend/vector_db/
 
+# Conversation data
+backend/conversations/
+backend/helper-conversations/
+
 # Temporary files
 tmp/
 temp/
-
-
-# Conversation json
-backend/conversations/
