@@ -19,7 +19,6 @@ venv/
 .gitignore
 
 # backend category data sql
-categories-data.sql
 call-category.py
 
 # ChromaDB data

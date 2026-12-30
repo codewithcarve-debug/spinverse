@@ -14,7 +14,6 @@ node_modules/
 dist/
 
 # backend category data sql
-backend/categories-data.sql
 backend/call-category.py
 
 
