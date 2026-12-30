@@ -1,6 +1,7 @@
 import chromadb
 from pathlib import Path
 from chromadb.utils import embedding_functions
+from app.core.config import Settings
 
 CHROMA_PATH = Path("chroma_data")
 
@@ -9,7 +10,7 @@ client = chromadb.PersistentClient(
 )
 
 embedding_function = embedding_functions.SentenceTransformerEmbeddingFunction(
-    model_name="all-MiniLM-L6-v2"
+    model_name=Settings.EMBEDDING_MODEL
 )
 
 idea_collection = client.get_or_create_collection(

@@ -1,0 +1,31 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Git
+.git/
+.gitignore
+
+# ChromaDB data
+chroma_data/
+
+# Runtime data (persist separately using Docker volumes)
+conversations/
+helper-conversations/
+
+# Logs and generated files
+log/
+agent_logs/
+*.log
