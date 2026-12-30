@@ -1,2 +1,5 @@
 docker compose config
 docker compose up --build -d
+docker compose down -v
+docker compose logs backend
+docker compose ps
