@@ -1,0 +1,38 @@
+name: Spinverse CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    name: Build Docker Images
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: false
+          tags: spinverse-backend:latest
+
+      - name: Build Main Frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: false
+          tags: spinverse-frontend:latest
+
+      - name: Build Agent Frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./agent-frontend
+          push: false
+          tags: spinverse-agent-frontend:latest
