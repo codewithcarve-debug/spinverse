@@ -1,8 +1,4 @@
-
 # Environment variables
-.env
-.env.*
-!.env.example
 **/.env
 **/.env.*
 !**/.env.example
@@ -10,67 +6,34 @@
 # Python
 __pycache__/
 *.py[cod]
-*.pyo
-*.pyd
-.Python
-venv/
 .venv/
-env/
-ENV/
-pip-wheel-metadata/
+venv/
 
-# FastAPI / Logs
-*.log
-backend/log/
-backend/agent_logs/
-
-# Database
-*.db
-*.sqlite3
-
-# Frontend dependencies
+# Node
 node_modules/
 dist/
-build/
 
-# React / Vite
-.vite/
-coverage/
+# backend category data sql
+backend/categories-data.sql
+backend/call-category.py
 
-# Python testing
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.coverage
-htmlcov/
 
-# IDEs and editors
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# OS files
-.DS_Store
-Thumbs.db
-desktop.ini
-
-# Jupyter
-.ipynb_checkpoints/
-
-# Model files
-*.gguf
-*.safetensors
-models/
-
-# Vector database
+# ChromaDB
 backend/chroma_data/
-backend/vector_db/
 
-# Conversation data
+# Runtime conversations
 backend/conversations/
 backend/helper-conversations/
 
-# Temporary files
-tmp/
-temp/
+# Logs
+backend/log/
+backend/agent_logs/
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

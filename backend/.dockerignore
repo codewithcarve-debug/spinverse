@@ -18,6 +18,10 @@ venv/
 .git/
 .gitignore
 
+# backend category data sql
+categories-data.sql
+call-category.py
+
 # ChromaDB data
 chroma_data/
 
