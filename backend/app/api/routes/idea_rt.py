@@ -78,3 +78,32 @@ def update_idea_completed(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Unable to update idea"
         )
+
+@router.delete("/{idea_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_idea(
+    idea_id: UUID,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
+):
+    existing_idea = db.query(Idea).filter(
+        Idea.id == idea_id
+    ).first()
+
+    if not existing_idea:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Idea not found"
+        )
+
+    try:
+        db.delete(existing_idea)
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to delete idea"
+        )
+
+    return None

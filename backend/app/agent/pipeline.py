@@ -173,10 +173,6 @@ def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
             category.category for category in categories
         ]
 
-        logger.info(
-            f"Available Categories: {available_categories}"
-        )
-
         # STEP 2: SELECT CATEGORY
 
         if sel_category == "RANDOM":
@@ -402,8 +398,6 @@ def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
                 logger.warning("Generating another idea...")
 
                 continue
-
-            logger.info(f"Difficulty Result: {difficulty_result}")
 
             logger.info(
                 f"Difficulty Level: {difficulty_result['difficulty_level']}"
