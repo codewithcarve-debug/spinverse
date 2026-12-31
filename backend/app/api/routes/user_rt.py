@@ -140,8 +140,27 @@ def update_my_profile(
 @router.get("/", response_model=list[UserResponse])
 def get_all_users(
     db: Session = Depends(get_db),
-    admin: User = Depends(require_admin),
+    # admin: User = Depends(require_admin),
 ):
     return db.scalars(
         select(User).order_by(User.created_at.desc())
     ).all()
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_account(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    db.delete(current_user)
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Unable to delete account because related records exist"
+        )
+
+    return None

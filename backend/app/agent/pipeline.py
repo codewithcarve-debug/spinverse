@@ -173,9 +173,9 @@ def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
             category.category for category in categories
         ]
 
-        logger.info(
-            f"Available Categories: {available_categories}"
-        )
+        # logger.info(
+        #     f"Available Categories: {available_categories}"
+        # )
 
         # STEP 2: SELECT CATEGORY
 
