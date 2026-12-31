@@ -1,10 +1,13 @@
+
+import os
 import json
 import math
 import requests
+import httpx
 
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
-from ollama import generate, ResponseError
+from ollama import Client, ResponseError
 
 from app.models import User, Idea
 from app.schemas.idea_sc import GenerateIdeaRequest, AiIdeaCreate
@@ -19,6 +22,26 @@ from app.core.prromt import (
 )
 
 
+# ==========================================
+# OLLAMA CLIENT
+# ==========================================
+
+OLLAMA_HOST = os.getenv(
+    "OLLAMA_HOST",
+    "http://127.0.0.1:11434"
+)
+
+OLLAMA_PROXY_TOKEN = os.getenv("OLLAMA_PROXY_TOKEN")
+
+ollama_client = Client(
+    host=OLLAMA_HOST,
+    headers={
+        "Authorization": f"Bearer {OLLAMA_PROXY_TOKEN}"
+    } if OLLAMA_PROXY_TOKEN else {},
+    timeout=300
+)
+
+
 class ServiceError(Exception):
     def __init__(self, status_code: int, detail: str):
         self.status_code = status_code
@@ -27,6 +50,7 @@ class ServiceError(Exception):
 
 
 RANDOM_USER_API = "https://randomuser.me/api/"
+
 
 # ==========================================
 # GET RANDOM USER
@@ -108,7 +132,7 @@ def get_random_user(db: Session):
 
 def generate_idea(payload: GenerateIdeaRequest, rejected_ideas=None):
     try:
-        response = generate(
+        response = ollama_client.generate(
             model=Settings.MODEL,
             prompt=generate_idea_system_prompt(
                 payload.category,
@@ -137,7 +161,7 @@ def generate_idea(payload: GenerateIdeaRequest, rejected_ideas=None):
             "description": description.strip()
         }
 
-    except (ResponseError, ConnectionError, TimeoutError):
+    except (ResponseError, httpx.HTTPError, ConnectionError, TimeoutError):
         raise ServiceError(
             502,
             "Unable to connect to Ollama"
@@ -159,7 +183,7 @@ def generate_unexplored_idea(
     rejected_ideas=None
 ):
     try:
-        response = generate(
+        response = ollama_client.generate(
             model=Settings.MODEL,
             prompt=generate_unexplored_idea_system_prompt(
                 payload.category,
@@ -188,7 +212,7 @@ def generate_unexplored_idea(
             "description": description.strip()
         }
 
-    except (ResponseError, ConnectionError, TimeoutError):
+    except (ResponseError, httpx.HTTPError, ConnectionError, TimeoutError):
         raise ServiceError(
             502,
             "Unable to connect to Ollama"
@@ -211,7 +235,7 @@ def validate_idea_category(
     idea
 ):
     try:
-        response = generate(
+        response = ollama_client.generate(
             model=Settings.MODEL,
             prompt=generate_category_validation_prompt(
                 selected_category=selected_category,
@@ -259,7 +283,7 @@ def validate_idea_category(
             "reason": reason.strip()
         }
 
-    except (ResponseError, ConnectionError, TimeoutError) as e:
+    except (ResponseError, httpx.HTTPError, ConnectionError, TimeoutError) as e:
         raise ServiceError(
             502,
             f"Category validation failed: {str(e)}"
@@ -280,7 +304,6 @@ def evaluate_project_difficulty(
     idea,
     daily_working_hours=7
 ):
-
     try:
 
         # -----------------------------
@@ -300,7 +323,7 @@ def evaluate_project_difficulty(
         # CALL OLLAMA
         # -----------------------------
 
-        response = generate(
+        response = ollama_client.generate(
             model=Settings.MODEL,
             prompt=evaluate_project_difficulty_prompt(
                 title=idea["title"],
@@ -512,7 +535,7 @@ def evaluate_project_difficulty(
             ]
         }
 
-    except (ResponseError, ConnectionError, TimeoutError) as e:
+    except (ResponseError, httpx.HTTPError, ConnectionError, TimeoutError) as e:
 
         raise ServiceError(
             502,
@@ -525,6 +548,7 @@ def evaluate_project_difficulty(
             502,
             f"Invalid project evaluation response: {str(e)}"
         )
+
 
 # ==========================================
 # CREATE IDEA
@@ -582,7 +606,7 @@ def create_idea(payload: AiIdeaCreate, db: Session):
 
 def evaluate_idea_similarity(idea, existing_ideas):
     try:
-        response = generate(
+        response = ollama_client.generate(
             model=Settings.MODEL,
             prompt=evaluate_idea_similarity_prompt(
                 idea,
@@ -612,7 +636,7 @@ def evaluate_idea_similarity(idea, existing_ideas):
 
         return result
 
-    except (ResponseError, ConnectionError, TimeoutError):
+    except (ResponseError, httpx.HTTPError, ConnectionError, TimeoutError):
         raise ServiceError(
             502,
             "Unable to connect to Ollama"
