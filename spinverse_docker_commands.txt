@@ -1,0 +1,309 @@
+SPINVERSE - DOCKER COMMANDS CHEAT SHEET
+========================================
+
+0. MOST FREQUENTLY USED COMMANDS
+--------------------------------
+
+# Check running containers
+docker compose ps
+
+# Start all containers
+docker compose up -d
+
+# Build and start all containers
+docker compose up --build -d
+
+# View all container logs
+docker compose logs
+
+# View backend logs
+docker compose logs -f backend
+
+# Restart backend
+docker compose restart backend
+
+# Rebuild and restart backend
+docker compose up --build -d backend
+
+# Force rebuild and recreate backend
+docker compose up --build --force-recreate -d backend
+
+# Check installed Ollama models
+docker compose exec ollama ollama list
+
+# Check Docker volumes
+docker volume ls
+
+# Check agent logs folder
+docker compose exec backend ls -la /app/agent_logs
+
+# Stop containers (preserve volumes)
+docker compose down
+
+
+1. DOCKER COMPOSE - CONFIGURATION & DEPLOYMENT
+----------------------------------------------
+
+# Validate Docker Compose configuration
+docker compose config
+
+# Build and start all containers
+docker compose up --build -d
+
+# Start containers
+docker compose up -d
+
+# Stop and remove containers (preserve volumes)
+docker compose down
+
+# Stop and remove containers AND volumes (WARNING: deletes persisted data)
+docker compose down -v
+
+# Rebuild a specific service
+docker compose up --build -d backend
+
+
+2. CONTAINER STATUS & MONITORING
+--------------------------------
+
+# Check running containers
+docker compose ps
+
+# Check all containers, including stopped ones
+docker compose ps -a
+
+# View logs of all services
+docker compose logs
+
+# View backend logs
+docker compose logs backend
+
+# View backend logs in real time
+docker compose logs -f backend
+
+# View last 100 lines of backend logs
+docker compose logs --tail=100 backend
+
+# View logs of a specific service
+docker compose logs -f ollama
+docker compose logs -f postgres
+docker compose logs -f frontend
+docker compose logs -f agent-frontend
+
+
+3. DOCKER OLLAMA - MODEL MANAGEMENT
+-----------------------------------
+
+# Check installed Ollama models
+docker compose exec ollama ollama list
+
+# Download a model
+docker compose exec ollama ollama pull qwen3:1.7b
+
+# Run a model
+docker compose exec ollama ollama run qwen3:1.7b
+
+# Show model information
+docker compose exec ollama ollama show qwen3:1.7b
+
+# Remove a model
+docker compose exec ollama ollama rm qwen3:1.7b
+
+# Check Ollama version
+docker compose exec ollama ollama --version
+
+
+4. DOCKER VOLUMES - PERSISTENT DATA
+-----------------------------------
+
+# List all Docker volumes
+docker volume ls
+
+# Inspect a specific volume
+docker volume inspect spinverse_ollama_data
+
+# Inspect ChromaDB volume
+docker volume inspect spinverse_chroma_data
+
+# Inspect PostgreSQL volume
+docker volume inspect spinverse_postgres_data
+
+# Inspect all volumes used by Compose
+docker compose config
+
+
+5. BACKEND - FILES & FOLDERS
+----------------------------
+
+# List backend root files
+docker compose exec backend ls -la /app
+
+# Check agent_logs folder
+docker compose exec backend ls -la /app/agent_logs
+
+# Check ChromaDB data folder
+docker compose exec backend ls -la /app/chroma_data
+
+# Check log file details
+docker compose exec backend ls -lh /app/agent_logs/
+
+# Copy Excel log file to local project
+docker compose cp backend:/app/agent_logs/idea_log.xlsx ./idea_log.xlsx
+
+# Open backend container terminal
+docker compose exec backend sh
+
+
+6. POSTGRESQL - DATABASE ACCESS
+-------------------------------
+
+# Open PostgreSQL shell
+docker compose exec postgres psql -U postgres -d spinverse_db
+
+# List databases
+docker compose exec postgres psql -U postgres -l
+
+# List tables (run inside psql)
+\\dt
+
+# View table structure
+\\d users
+
+# Exit PostgreSQL
+\\q
+
+
+7. DOCKER CONTAINER MANAGEMENT
+------------------------------
+
+# Restart all services
+docker compose restart
+
+# Restart a specific service
+docker compose restart backend
+
+# Stop a specific service
+docker compose stop backend
+
+# Start a specific service
+docker compose start backend
+
+# Execute command inside container
+docker compose exec backend <command>
+
+# Check container resource usage
+docker stats
+
+# Check Docker images
+docker images
+
+# Remove unused Docker resources
+docker system prune
+
+
+8. DOCKER HUB - IMAGE MANAGEMENT
+--------------------------------
+
+# Login to Docker Hub
+docker login
+
+# List local images
+docker images
+
+# Pull backend image
+docker pull navneeet94/spinverse-backend:latest
+
+# Pull main frontend image
+docker pull navneeet94/spinverse-frontend:latest
+
+# Pull agent frontend image
+docker pull navneeet94/spinverse-agent-frontend:latest
+
+# Push backend image
+docker push navneeet94/spinverse-backend:latest
+
+
+9. NETWORK & CONNECTIVITY CHECKS
+--------------------------------
+
+# List Docker networks
+docker network ls
+
+# Inspect Compose network
+docker network inspect spinverse_default
+
+# Check backend API from inside backend container
+docker compose exec backend python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8000/docs').status)"
+
+# Check Ollama API from backend container
+docker compose exec backend python -c "import urllib.request; print(urllib.request.urlopen('http://ollama:11434/api/tags').read().decode())"
+
+
+10. USEFUL CLEANUP COMMANDS
+---------------------------
+
+# Remove stopped containers
+docker container prune
+
+# Remove unused images
+docker image prune
+
+# Remove unused networks
+docker network prune
+
+# Remove build cache
+docker builder prune
+
+
+11. FORCE REBUILD & RECREATION
+------------------------------
+
+# Rebuild and recreate a specific service
+docker compose up --build -d backend
+
+# Force recreate a specific service (without rebuilding)
+docker compose up -d --force-recreate backend
+
+# Force rebuild and recreate a specific service
+docker compose up --build --force-recreate -d backend
+
+# Force rebuild without using Docker build cache
+docker compose build --no-cache backend
+
+# Build without cache and force recreate
+docker compose build --no-cache backend
+docker compose up -d --force-recreate backend
+
+
+IMPORTANT PRECAUTIONS
+---------------------
+
+1. docker compose down
+   Removes containers and networks, but preserves named volumes.
+
+2. docker compose down -v
+   Removes containers and Compose-managed named volumes. This can delete
+   PostgreSQL database data, ChromaDB data, and downloaded Ollama models.
+
+3. docker system prune
+   Removes unused Docker resources. Review the confirmation prompt carefully.
+
+4. docker volume prune
+   Removes unused Docker volumes. Do not run casually; volumes may contain
+   data you still need.
+
+5. Docker Compose commands should be run from the directory containing
+   docker-compose.yml (or compose.yaml).
+
+6. The commands above assume these Compose service names:
+   backend, frontend, agent-frontend, postgres, and ollama.
+
+7. Docker Hub commands above use the configured account:
+   navneeet94
+
+8. GitHub Actions CI/CD is separate from these local Docker commands.
+   The configured workflow builds and pushes images when the specified
+   Git events occur (for this setup, pushes to main).
+
+
+END OF CHEAT SHEET

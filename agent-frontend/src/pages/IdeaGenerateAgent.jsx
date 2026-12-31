@@ -14,8 +14,8 @@ import {
 } from "lucide-react";
 import "../App.css";
 
-const API_BASE_URL = "http://127.0.0.1:8000/agent/api/idea-generator";
-const CATEGORY_API_URL = "http://127.0.0.1:8000/api/categories/";
+const API_AGENT_BASE_URL = import.meta.env.VITE_AGENT_API_URL || "http://127.0.0.1:8000/agent";
+const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api";
 
 const MODES = [
     {
@@ -124,7 +124,9 @@ function IdeaGenerateAgent() {
                 setCategoryLoading(true);
                 setCategoryError("");
 
-                const response = await fetch(CATEGORY_API_URL);
+                const response = await fetch(`${API_URL}/categories`);
+                console.log(response);
+                
 
                 if (!response.ok) {
                     throw new Error("Unable to fetch categories.");
@@ -178,7 +180,7 @@ function IdeaGenerateAgent() {
 
             switch (mode) {
                 case "category-single":
-                    url = `${API_BASE_URL}/`;
+                    url = `${API_AGENT_BASE_URL}/api/idea-generator`; // this url is ok
                     method = "POST";
 
                     body = {
@@ -188,7 +190,7 @@ function IdeaGenerateAgent() {
                     break;
 
                 case "category-multiple":
-                    url = `${API_BASE_URL}/how-many`;
+                    url = `${API_AGENT_BASE_URL}/api/idea-generator/how-many`; // this url is ok
                     method = "POST";
 
                     body = {
@@ -199,12 +201,12 @@ function IdeaGenerateAgent() {
                     break;
 
                 case "random-single":
-                    url = `${API_BASE_URL}/random`;
+                    url = `${API_AGENT_BASE_URL}/api/idea-generator/random`;
                     method = "GET";
                     break;
 
                 case "random-multiple":
-                    url = `${API_BASE_URL}/random/how-many?idea_num=${ideaNum}`;
+                    url = `${API_AGENT_BASE_URL}/api/idea-generator/random/how-many?idea_num=${ideaNum}`;
                     method = "POST";
                     break;
 
