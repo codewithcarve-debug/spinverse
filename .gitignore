@@ -24,6 +24,9 @@ backend/chroma_data/
 backend/conversations/
 backend/helper-conversations/
 
+
+backend/.ollama_proxy_token
+
 # Logs
 backend/log/
 backend/agent_logs/
