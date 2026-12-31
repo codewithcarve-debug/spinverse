@@ -23,7 +23,7 @@ from app.core.db import SessionLocal
 from app.models.categories_md import Category
 from app.models.idea_md import Idea
 from app.schemas.idea_sc import GenerateIdeaRequest, AiIdeaCreate
-from app.vector_db.chroma import idea_collection
+from app.vector_db.chroma import get_idea_collection
 from app.core.config import Settings
 
 
@@ -33,7 +33,9 @@ def index_existing_ideas(ideas, logger):
         logger.info("No existing ideas found.")
         return
 
-    idea_collection.upsert(
+    collection = get_idea_collection()
+
+    collection.upsert(
         ids=[str(idea.id) for idea in ideas],
         documents=[
             f"{idea.title}. {idea.description}"
@@ -67,7 +69,9 @@ def retrieve_similar_ideas(idea, n_results=5):
 
     query_text = f"{idea['title']}. {idea['description']}"
 
-    results = idea_collection.query(
+    collection = get_idea_collection()
+
+    results = collection.query(
         query_texts=[query_text],
         n_results=n_results,
         include=["documents", "metadatas", "distances"]
@@ -145,7 +149,7 @@ def display_categories(db, logger):
 
 def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
 
-    logger = get_agent_logger(folder_name="igea-generator")
+    logger = get_agent_logger(folder_name="idea-generator")
 
     db = SessionLocal()
 
@@ -680,8 +684,9 @@ def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
             # INDEX IN CHROMADB
 
             try:
-
-                idea_collection.upsert(
+                collection = get_idea_collection()
+                
+                collection.upsert(
                     ids=[str(saved_idea.id)],
                     documents=[
                         f"{saved_idea.title}. {saved_idea.description}"
