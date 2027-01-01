@@ -1,6 +1,7 @@
 
 import time
 import random
+import gc
 
 from app.agent.agent import (
     get_random_user,
@@ -29,7 +30,73 @@ from app.core.config import Settings
 
 
 RETRY_DELAY = 3
+SIMILARITY_RESULTS = 5
 
+
+# ==========================================================
+# MEMORY CLEANUP
+# ==========================================================
+
+def cleanup_memory(logger=None):
+
+    try:
+        collected = gc.collect()
+
+        if logger:
+            logger.info(
+                f"Garbage collection completed. "
+                f"Objects collected: {collected}"
+            )
+
+    except Exception as error:
+
+        if logger:
+            logger.exception(
+                f"Memory cleanup failed: {error}"
+            )
+
+
+# ==========================================================
+# STAGE EXECUTION
+# ==========================================================
+
+def execute_stage(operation, logger, stage_name):
+
+    start_time = time.time()
+
+    try:
+
+        logger.info("=" * 60)
+        logger.info(f"STARTING STAGE: {stage_name}")
+        logger.info("=" * 60)
+
+        result = operation()
+
+        elapsed_time = round(time.time() - start_time, 2)
+
+        logger.info(
+            f"STAGE COMPLETED: {stage_name} "
+            f"| Time: {elapsed_time} seconds"
+        )
+
+        return result
+
+    except Exception as error:
+
+        logger.exception(
+            f"STAGE FAILED: {stage_name} | Error: {error}"
+        )
+
+        raise
+
+    finally:
+
+        cleanup_memory(logger)
+
+
+# ==========================================================
+# RETRY OPERATION
+# ==========================================================
 
 def retry_operation(operation, logger, operation_name):
 
@@ -40,32 +107,135 @@ def retry_operation(operation, logger, operation_name):
         retry_attempt += 1
 
         try:
+
+            logger.info(
+                f"Executing {operation_name} "
+                f"(Attempt {retry_attempt})..."
+            )
+
             return operation()
 
-        except Exception:
+        except Exception as error:
 
             logger.exception(
                 f"{operation_name} failed "
-                f"(Attempt {retry_attempt})."
+                f"(Attempt {retry_attempt}): {error}"
             )
 
             logger.warning(
-                f"Retrying {operation_name} in {RETRY_DELAY} seconds..."
+                f"Retrying {operation_name} "
+                f"in {RETRY_DELAY} seconds..."
             )
+
+            cleanup_memory(logger)
 
             time.sleep(RETRY_DELAY)
 
 
-def index_existing_ideas(ideas, logger):
+# ==========================================================
+# LEVEL 1: FETCH CATEGORIES
+# ==========================================================
+
+def stage_fetch_categories(db, logger):
+
+    categories = db.query(Category).order_by(
+        Category.category
+    ).all()
+
+    if not categories:
+
+        logger.warning(
+            "No categories found in database."
+        )
+
+        return []
+
+    available_categories = [
+        category.category
+        for category in categories
+    ]
+
+    logger.info(
+        f"Available categories: {len(available_categories)}"
+    )
+
+    return available_categories
+
+
+# ==========================================================
+# LEVEL 2: SELECT CATEGORY
+# ==========================================================
+
+def stage_select_category(
+    sel_category,
+    available_categories,
+    logger
+):
+
+    if sel_category == "RANDOM":
+
+        selected_category = random.choice(
+            available_categories
+        )
+
+    else:
+
+        selected_category = sel_category
+
+    logger.info(
+        f"Selected Category: {selected_category}"
+    )
+
+    return selected_category
+
+
+# ==========================================================
+# LEVEL 3: GET RANDOM USER
+# ==========================================================
+
+def stage_get_user(db, logger):
+
+    user = get_random_user(db)
+
+    logger.info(
+        f"User created: {user.username}"
+    )
+
+    return user
+
+
+# ==========================================================
+# LEVEL 4: INDEX EXISTING IDEAS
+# ==========================================================
+
+def stage_index_existing_ideas(db, logger):
+
+    logger.info(
+        "Fetching existing ideas from PostgreSQL..."
+    )
+
+    ideas = db.query(Idea).all()
+
+    logger.info(
+        f"Found {len(ideas)} existing ideas."
+    )
 
     if not ideas:
-        logger.info("No existing ideas found.")
+
+        logger.info(
+            "No existing ideas found. "
+            "Skipping ChromaDB indexing."
+        )
+
         return
 
     collection = get_idea_collection()
 
     collection.upsert(
-        ids=[str(idea.id) for idea in ideas],
+        ids=[
+            str(idea.id)
+            for idea in ideas
+        ],
         documents=[
             f"{idea.title}. {idea.description}"
             for idea in ideas
@@ -80,125 +250,667 @@ def index_existing_ideas(ideas, logger):
         ]
     )
 
-    logger.info(f"Indexed {len(ideas)} ideas in ChromaDB.")
-
-
-def fetch_and_index_ideas(db, logger):
-
-    logger.info("Fetching existing ideas from PostgreSQL...")
-
-    ideas = db.query(Idea).all()
-
-    logger.info(f"Found {len(ideas)} existing ideas.")
-
-    index_existing_ideas(ideas, logger)
-
-
-def retrieve_similar_ideas(idea, n_results=5):
-
-    query_text = f"{idea['title']}. {idea['description']}"
-
-    collection = get_idea_collection()
-
-    results = collection.query(
-        query_texts=[query_text],
-        n_results=n_results,
-        include=["documents", "metadatas", "distances"]
+    logger.info(
+        f"Indexed {len(ideas)} ideas in ChromaDB."
     )
 
-    return results
 
+# ==========================================================
+# LEVEL 5: SELECT GENERATOR
+# ==========================================================
 
-def evaluate_generated_idea(idea, logger):
+def stage_select_generator(idea_gen_kind, logger):
 
-    try:
-        logger.info("Retrieving similar ideas from ChromaDB...")
+    idea_generators = [
+        ("REGULAR", generate_idea),
+        ("UNEXPLORED", generate_unexplored_idea)
+    ]
 
-        similar_ideas = retrieve_similar_ideas(idea)
+    if idea_gen_kind == "RANDOM":
 
-        logger.info("Similar ideas retrieved successfully.")
-
-        existing_ideas = []
-
-        for index, idea_id in enumerate(similar_ideas["ids"][0]):
-
-            metadata = similar_ideas["metadatas"][0][index]
-
-            existing_ideas.append({
-                "id": idea_id,
-                "title": metadata["title"],
-                "description": metadata["description"],
-                "category": metadata["category"]
-            })
-
-        logger.info(
-            f"Found {len(existing_ideas)} similar ideas."
+        selected = random.choice(
+            idea_generators
         )
 
-        logger.info("Calling Similarity Evaluation Agent...")
+    else:
 
-        evaluation = evaluate_idea_similarity(
-            idea,
-            existing_ideas
+        selected = next(
+            (
+                item
+                for item in idea_generators
+                if item[0] == idea_gen_kind
+            ),
+            None
         )
 
-        logger.info("Similarity Evaluation Agent completed.")
+        if selected is None:
 
-        matched_idea = None
-        vector_similarity = None
-
-        if similar_ideas["ids"][0]:
-
-            matched_idea = existing_ideas[0]
-
-            distance = similar_ideas["distances"][0][0]
-
-            vector_similarity = round(
-                (1 - distance) * 100,
-                2
+            raise ValueError(
+                f"Invalid generator type: {idea_gen_kind}"
             )
 
+    logger.info(
+        f"Selected Generator: {selected[0]}"
+    )
+
+    return selected
+
+
+# ==========================================================
+# LEVEL 6: GENERATE IDEA
+# ==========================================================
+
+def stage_generate_idea(
+    selected_generator,
+    generate_payload,
+    rejected_ideas,
+    logger
+):
+
+    idea = retry_operation(
+        operation=lambda: selected_generator(
+            generate_payload,
+            rejected_ideas
+        ),
+        logger=logger,
+        operation_name="Idea Generation"
+    )
+
+    logger.info(
+        f"Generated Title: {idea['title']}"
+    )
+
+    logger.info(
+        f"Generated Description: {idea['description']}"
+    )
+
+    return idea
+
+
+# ==========================================================
+# LEVEL 7: CATEGORY VALIDATION
+# ==========================================================
+
+def stage_validate_category(
+    selected_category,
+    available_categories,
+    idea,
+    logger
+):
+
+    logger.info(
+        "Running Category Validation Agent..."
+    )
+
+    result = retry_operation(
+        operation=lambda: validate_idea_category(
+            selected_category=selected_category,
+            available_categories=available_categories,
+            idea=idea
+        ),
+        logger=logger,
+        operation_name="Category Validation"
+    )
+
+    logger.info(
+        f"Selected Category: {result['selected_category']}"
+    )
+
+    logger.info(
+        f"Actual Category: {result['actual_category']}"
+    )
+
+    logger.info(
+        f"Category Relevance: {result['relevance_score']}%"
+    )
+
+    logger.info(
+        f"Category Status: {result['status']}"
+    )
+
+    logger.info(
+        f"Category Reason: {result['reason']}"
+    )
+
+    return result
+
+
+# ==========================================================
+# CATEGORY MISMATCH LOGGING
+# ==========================================================
+
+def stage_log_category_mismatch(
+    user,
+    selected_category,
+    idea,
+    category_result,
+    logger
+):
+
+    log_row = append_idea_log({
+
+        "status": "REJECT",
+
+        "user_id": user.id,
+        "username": user.username,
+
+        "category": selected_category,
+
+        "title": idea["title"],
+        "description": idea["description"],
+
+        "category_status": category_result["status"],
+        "actual_category": category_result["actual_category"],
+        "category_relevance": category_result["relevance_score"],
+        "category_reason": category_result["reason"],
+
+        "difficulty_level": None,
+        "difficulty_score": None,
+        "difficulty_reason": None,
+
+        "conceptual_similarity": None,
+        "vector_similarity": None,
+
+        "matched_idea_id": None,
+        "matched_idea_title": None,
+        "matched_idea_category": None,
+        "matched_idea_description": None,
+
+        "decision_reason": category_result["reason"]
+
+    })
+
+    logger.info(
+        f"Category mismatch Excel log created at row: {log_row}"
+    )
+
+    return log_row
+
+
+# ==========================================================
+# LEVEL 8: DIFFICULTY EVALUATION
+# ==========================================================
+
+def stage_evaluate_difficulty(idea, logger):
+
+    logger.info(
+        "Running Project Difficulty Evaluation Agent..."
+    )
+
+    result = retry_operation(
+        operation=lambda: evaluate_project_difficulty(idea),
+        logger=logger,
+        operation_name="Difficulty Evaluation"
+    )
+
+    logger.info(
+        f"Difficulty Level: {result['difficulty_level']}"
+    )
+
+    logger.info(
+        f"Difficulty Score: {result['difficulty_score']}/100"
+    )
+
+    logger.info(
+        f"Difficulty Reason: {result['difficulty_reason']}"
+    )
+
+    logger.info(
+        f"Impact Level: {result['impact_level']}"
+    )
+
+    logger.info(
+        f"Real World Impact: {result['real_world_impact']}"
+    )
+
+    logger.info("Project Use Cases:")
+
+    for index, use_case in enumerate(
+        result["project_use_cases"],
+        start=1
+    ):
+
         logger.info(
-            f"Conceptual Similarity: "
-            f"{evaluation['max_similarity_percentage']}%"
+            f"{index}. {use_case}"
         )
 
-        logger.info(f"Similarity Status: {evaluation['status']}")
+    logger.info(
+        f"Development Hours Without AI: "
+        f"{result['development_hours_without_ai']}"
+    )
 
-        logger.info(
-            f"Similarity Reason: "
-            f"{evaluation.get('decision_reason', 'No decision reason provided.')}"
+    logger.info(
+        f"Development Time Without AI: "
+        f"{result['development_time_without_ai']}"
+    )
+
+    logger.info(
+        f"Development Hours With AI: "
+        f"{result['development_hours_with_ai']}"
+    )
+
+    logger.info(
+        f"Development Time With AI: "
+        f"{result['development_time_with_ai']}"
+    )
+
+    logger.info(
+        f"Time Saved: {result['time_saved_hours']} "
+        f"hours ({result['time_saved']})"
+    )
+
+    logger.info(
+        f"Time Saved Percentage: "
+        f"{result['time_saved_percentage']}%"
+    )
+
+    logger.info(
+        f"Development Time Reason: "
+        f"{result['development_time_reason']}"
+    )
+
+    return result
+
+
+# ==========================================================
+# LEVEL 9: CHROMADB SIMILARITY RETRIEVAL
+# ==========================================================
+
+def retrieve_similar_ideas(
+    idea,
+    logger,
+    n_results=SIMILARITY_RESULTS
+):
+
+    try:
+
+        query_text = (
+            f"{idea['title']}. {idea['description']}"
         )
 
-        if vector_similarity is not None:
-            logger.info(f"Vector Similarity: {vector_similarity}%")
+        logger.info(
+            "Getting ChromaDB collection..."
+        )
 
-        return evaluation, matched_idea, vector_similarity
+        collection = get_idea_collection()
+
+        logger.info(
+            "ChromaDB collection obtained."
+        )
+
+        logger.info(
+            "Checking ChromaDB collection count..."
+        )
+
+        collection_count = collection.count()
+
+        logger.info(
+            f"ChromaDB Collection Count: {collection_count}"
+        )
+
+        # Skip embedding/query when collection is empty.
+
+        if collection_count == 0:
+
+            logger.info(
+                "ChromaDB collection is empty. "
+                "Skipping similarity retrieval."
+            )
+
+            return {
+                "ids": [[]],
+                "documents": [[]],
+                "metadatas": [[]],
+                "distances": [[]]
+            }
+
+        logger.info(
+            "Executing ChromaDB similarity query..."
+        )
+
+        results = collection.query(
+            query_texts=[query_text],
+            n_results=min(
+                n_results,
+                collection_count
+            ),
+            include=[
+                "documents",
+                "metadatas",
+                "distances"
+            ]
+        )
+
+        logger.info(
+            "ChromaDB query completed successfully."
+        )
+
+        return results
 
     except Exception as error:
 
         logger.exception(
-            f"Error inside evaluate_generated_idea(): {error}"
+            f"ChromaDB retrieval failed: {error}"
         )
 
         raise
 
-def display_categories(db, logger):
 
-    categories = db.query(Category).order_by(
-        Category.category
-    ).all()
+# ==========================================================
+# LEVEL 10: SIMILARITY EVALUATION
+# ==========================================================
 
-    if not categories:
-        logger.warning("No categories found in database.")
-        return []
+def stage_evaluate_similarity(idea, logger):
 
-    return categories
+    logger.info(
+        "Retrieving similar ideas from ChromaDB..."
+    )
+
+    similar_ideas = retrieve_similar_ideas(
+        idea,
+        logger
+    )
+
+    logger.info(
+        "Similar ideas retrieved successfully."
+    )
+
+    existing_ideas = []
+
+    ids = similar_ideas["ids"][0]
+    metadatas = similar_ideas["metadatas"][0]
+
+    for index, idea_id in enumerate(ids):
+
+        metadata = metadatas[index]
+
+        existing_ideas.append({
+
+            "id": idea_id,
+
+            "title": metadata["title"],
+
+            "description": metadata["description"],
+
+            "category": metadata["category"]
+
+        })
+
+    logger.info(
+        f"Found {len(existing_ideas)} similar ideas."
+    )
+
+    logger.info(
+        "Calling Similarity Evaluation Agent..."
+    )
+
+    evaluation = retry_operation(
+        operation=lambda: evaluate_idea_similarity(
+            idea,
+            existing_ideas
+        ),
+        logger=logger,
+        operation_name="Similarity Evaluation Agent"
+    )
+
+    logger.info(
+        "Similarity Evaluation Agent completed."
+    )
+
+    matched_idea = None
+    vector_similarity = None
+
+    if ids:
+
+        matched_idea = existing_ideas[0]
+
+        distance = similar_ideas["distances"][0][0]
+
+        vector_similarity = round(
+            (1 - distance) * 100,
+            2
+        )
+
+    logger.info(
+        f"Conceptual Similarity: "
+        f"{evaluation['max_similarity_percentage']}%"
+    )
+
+    logger.info(
+        f"Similarity Status: {evaluation['status']}"
+    )
+
+    logger.info(
+        f"Similarity Reason: "
+        f"{evaluation.get('decision_reason', 'No decision reason provided.')}"
+    )
+
+    if vector_similarity is not None:
+
+        logger.info(
+            f"Vector Similarity: {vector_similarity}%"
+        )
+
+    return (
+        evaluation,
+        matched_idea,
+        vector_similarity
+    )
 
 
-def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
+# ==========================================================
+# LEVEL 11: EXCEL LOGGING
+# ==========================================================
 
-    logger = get_agent_logger(folder_name="idea-generator")
+def stage_log_idea(
+    user,
+    selected_category,
+    idea,
+    category_result,
+    difficulty_result,
+    evaluation,
+    matched_idea,
+    vector_similarity,
+    logger
+):
+
+    log_row = append_idea_log({
+
+        "status": evaluation["status"],
+
+        "user_id": user.id,
+        "username": user.username,
+
+        "category": selected_category,
+
+        "title": idea["title"],
+        "description": idea["description"],
+
+        "category_status": category_result["status"],
+        "actual_category": category_result["actual_category"],
+        "category_relevance": category_result["relevance_score"],
+        "category_reason": category_result["reason"],
+
+        "difficulty_level": difficulty_result["difficulty_level"],
+        "difficulty_score": difficulty_result["difficulty_score"],
+        "difficulty_reason": difficulty_result["difficulty_reason"],
+
+        "impact_level": difficulty_result["impact_level"],
+        "real_world_impact": difficulty_result["real_world_impact"],
+
+        "project_use_cases": "\n".join(
+            f"{index}. {use_case}"
+            for index, use_case in enumerate(
+                difficulty_result["project_use_cases"],
+                start=1
+            )
+        ),
+
+        "estimated_working_hours_per_day":
+            difficulty_result["estimated_working_hours_per_day"],
+
+        "development_hours_without_ai":
+            difficulty_result["development_hours_without_ai"],
+
+        "development_time_without_ai":
+            difficulty_result["development_time_without_ai"],
+
+        "development_hours_with_ai":
+            difficulty_result["development_hours_with_ai"],
+
+        "development_time_with_ai":
+            difficulty_result["development_time_with_ai"],
+
+        "development_time_reason":
+            difficulty_result["development_time_reason"],
+
+        "time_saved_hours":
+            difficulty_result["time_saved_hours"],
+
+        "time_saved":
+            difficulty_result["time_saved"],
+
+        "time_saved_percentage":
+            difficulty_result["time_saved_percentage"],
+
+        "conceptual_similarity":
+            evaluation["max_similarity_percentage"],
+
+        "vector_similarity": vector_similarity,
+
+        "matched_idea_id":
+            matched_idea["id"] if matched_idea else None,
+
+        "matched_idea_title":
+            matched_idea["title"] if matched_idea else None,
+
+        "matched_idea_category":
+            matched_idea["category"] if matched_idea else None,
+
+        "matched_idea_description":
+            matched_idea["description"] if matched_idea else None,
+
+        "decision_reason":
+            evaluation.get("decision_reason")
+
+    })
+
+    logger.info(
+        f"Excel log created at row: {log_row}"
+    )
+
+    return log_row
+
+
+# ==========================================================
+# LEVEL 12: SAVE IDEA TO POSTGRESQL
+# ==========================================================
+
+def stage_save_idea(
+    db,
+    user,
+    selected_category,
+    idea,
+    logger
+):
+
+    try:
+
+        create_payload = AiIdeaCreate(
+
+            user_id=user.id,
+
+            category=selected_category,
+
+            title=idea["title"],
+
+            description=idea["description"]
+
+        )
+
+        saved_idea = create_idea(
+            create_payload,
+            db
+        )
+
+        logger.info(
+            f"Saved idea: {saved_idea.title}"
+        )
+
+        logger.info(
+            f"PostgreSQL Idea ID: {saved_idea.id}"
+        )
+
+        return saved_idea
+
+    except Exception:
+
+        db.rollback()
+
+        raise
+
+
+# ==========================================================
+# LEVEL 13: UPDATE EXCEL
+# ==========================================================
+
+def stage_update_excel(log_row, saved_idea, logger):
+
+    update_idea_log(
+        log_row,
+        saved_idea.id
+    )
+
+    logger.info(
+        "Excel log updated with PostgreSQL Idea ID."
+    )
+
+
+# ==========================================================
+# LEVEL 14: INDEX ACCEPTED IDEA IN CHROMADB
+# ==========================================================
+
+def stage_index_saved_idea(saved_idea, logger):
+
+    collection = get_idea_collection()
+
+    collection.upsert(
+
+        ids=[
+            str(saved_idea.id)
+        ],
+
+        documents=[
+            f"{saved_idea.title}. {saved_idea.description}"
+        ],
+
+        metadatas=[
+            {
+                "category": saved_idea.category,
+                "title": saved_idea.title,
+                "description": saved_idea.description
+            }
+        ]
+
+    )
+
+    logger.info(
+        "Accepted idea indexed in ChromaDB."
+    )
+
+
+# ==========================================================
+# MAIN PIPELINE COORDINATOR
+# ==========================================================
+
+def run_agent_pipeline(
+    sel_category="RANDOM",
+    idea_gen_kind="RANDOM"
+):
+
+    logger = get_agent_logger(
+        folder_name="idea-generator"
+    )
 
     db = SessionLocal()
 
@@ -208,390 +920,353 @@ def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
         logger.info("AGENT PIPELINE STARTED")
         logger.info("=" * 60)
 
-        # STEP 1: FETCH CATEGORIES
+        # --------------------------------------------------
+        # LEVEL 1: FETCH CATEGORIES
+        # --------------------------------------------------
 
-        logger.info("[1] Fetching categories...")
+        available_categories = execute_stage(
 
-        categories = display_categories(db, logger)
+            operation=lambda: stage_fetch_categories(
+                db,
+                logger
+            ),
 
-        if not categories:
-            logger.warning("No categories found.")
+            logger=logger,
+
+            stage_name="Fetch Categories"
+
+        )
+
+        if not available_categories:
+
+            logger.warning(
+                "Pipeline stopped because no categories exist."
+            )
+
             return None
 
-        available_categories = [
-            category.category for category in categories
-        ]
+        # --------------------------------------------------
+        # LEVEL 2: SELECT CATEGORY
+        # --------------------------------------------------
 
-        # STEP 2: SELECT CATEGORY
+        selected_category = execute_stage(
 
-        if sel_category == "RANDOM":
-            selected_category = random.choice(
-                available_categories
-            )
-        else:
-            selected_category = sel_category
+            operation=lambda: stage_select_category(
+                sel_category,
+                available_categories,
+                logger
+            ),
 
-        logger.info(f"Selected Category: {selected_category}")
+            logger=logger,
 
-        # STEP 3: GET RANDOM USER
+            stage_name="Select Category"
 
-        logger.info("[2] Fetching random user...")
+        )
 
-        user = get_random_user(db)
+        # --------------------------------------------------
+        # LEVEL 3: GET RANDOM USER
+        # --------------------------------------------------
 
-        logger.info(f"User created: {user.username}")
+        user = execute_stage(
 
-        # STEP 4: INDEX EXISTING IDEAS
+            operation=lambda: stage_get_user(
+                db,
+                logger
+            ),
 
-        logger.info("Indexing existing ideas...")
+            logger=logger,
 
-        fetch_and_index_ideas(db, logger)
+            stage_name="Get Random User"
 
-        # STEP 5: SELECT GENERATOR
+        )
 
-        idea_generators = [
-            ("REGULAR", generate_idea),
-            ("UNEXPLORED", generate_unexplored_idea)
-        ]
+        # --------------------------------------------------
+        # LEVEL 4: INDEX EXISTING IDEAS
+        # --------------------------------------------------
 
-        if idea_gen_kind == "RANDOM":
+        execute_stage(
 
-            generator_type, selected_generator = random.choice(
-                idea_generators
-            )
+            operation=lambda: stage_index_existing_ideas(
+                db,
+                logger
+            ),
 
-        else:
+            logger=logger,
 
-            generator_type, selected_generator = next(
-                (name, generator)
-                for name, generator in idea_generators
-                if name == idea_gen_kind
-            )
+            stage_name="Index Existing Ideas"
 
-        logger.info(f"Selected Generator: {generator_type}")
+        )
 
-        # STEP 6: PREPARE GENERATION
+        # --------------------------------------------------
+        # LEVEL 5: SELECT GENERATOR
+        # --------------------------------------------------
 
-        logger.info("[3] Generating ideas using Ollama...")
+        generator_type, selected_generator = execute_stage(
 
-        generate_payload = GenerateIdeaRequest(
-            category=selected_category
+            operation=lambda: stage_select_generator(
+                idea_gen_kind,
+                logger
+            ),
+
+            logger=logger,
+
+            stage_name="Select Generator"
+
+        )
+
+        # --------------------------------------------------
+        # LEVEL 6: PREPARE PAYLOAD
+        # --------------------------------------------------
+
+        generate_payload = execute_stage(
+
+            operation=lambda: GenerateIdeaRequest(
+                category=selected_category
+            ),
+
+            logger=logger,
+
+            stage_name="Prepare Generation Payload"
+
         )
 
         attempt = 0
         rejected_ideas = []
 
-        # STEP 7: GENERATE UNTIL SAVED
+        # --------------------------------------------------
+        # GENERATION LOOP
+        # --------------------------------------------------
 
         while True:
 
             attempt += 1
 
             logger.info("-" * 60)
-            logger.info(f"Generation attempt: {attempt}")
+            logger.info(
+                f"GENERATION ATTEMPT: {attempt}"
+            )
             logger.info("-" * 60)
 
-            # IDEA GENERATION
+            # ----------------------------------------------
+            # LEVEL 7: GENERATE IDEA
+            # ----------------------------------------------
 
-            idea = retry_operation(
-                operation=lambda: selected_generator(
+            idea = execute_stage(
+
+                operation=lambda: stage_generate_idea(
+                    selected_generator,
                     generate_payload,
-                    rejected_ideas
+                    rejected_ideas,
+                    logger
                 ),
+
                 logger=logger,
-                operation_name="Idea generation"
+
+                stage_name="Generate Idea"
+
             )
 
-            logger.info(f"Generated title: {idea['title']}")
-            logger.info(f"Generated description: {idea['description']}")
+            # ----------------------------------------------
+            # LEVEL 8: CATEGORY VALIDATION
+            # ----------------------------------------------
 
-            # CATEGORY VALIDATION
+            category_result = execute_stage(
 
-            logger.info("Running Category Validation Agent...")
-
-            category_result = retry_operation(
-                operation=lambda: validate_idea_category(
-                    selected_category=selected_category,
-                    available_categories=available_categories,
-                    idea=idea
+                operation=lambda: stage_validate_category(
+                    selected_category,
+                    available_categories,
+                    idea,
+                    logger
                 ),
+
                 logger=logger,
-                operation_name="Category validation"
+
+                stage_name="Category Validation"
+
             )
 
             category_status = category_result["status"]
 
-            logger.info(
-                f"Selected Category: {category_result['selected_category']}"
-            )
-
-            logger.info(
-                f"Actual Category: {category_result['actual_category']}"
-            )
-
-            logger.info(
-                f"Category Relevance: {category_result['relevance_score']}%"
-            )
-
-            logger.info(f"Category Status: {category_status}")
-
-            logger.info(f"Category Reason: {category_result['reason']}")
-
+            # ----------------------------------------------
             # CATEGORY MISMATCH
+            # ----------------------------------------------
 
             if category_status == "MISMATCH":
 
-                logger.warning("IDEA REJECTED: CATEGORY MISMATCH")
+                logger.warning(
+                    "IDEA REJECTED: CATEGORY MISMATCH"
+                )
 
-                log_row = append_idea_log({
-                    "status": "REJECT",
-                    "user_id": user.id,
-                    "username": user.username,
-                    "category": selected_category,
-                    "title": idea["title"],
-                    "description": idea["description"],
-                    "category_status": category_status,
-                    "actual_category": category_result["actual_category"],
-                    "category_relevance": category_result["relevance_score"],
-                    "category_reason": category_result["reason"],
-                    "difficulty_level": None,
-                    "difficulty_score": None,
-                    "difficulty_reason": None,
-                    "conceptual_similarity": None,
-                    "vector_similarity": None,
-                    "matched_idea_id": None,
-                    "matched_idea_title": None,
-                    "matched_idea_category": None,
-                    "matched_idea_description": None,
-                    "decision_reason": category_result["reason"]
-                })
+                execute_stage(
 
-                logger.info(f"Excel log created at row: {log_row}")
+                    operation=lambda: stage_log_category_mismatch(
+                        user,
+                        selected_category,
+                        idea,
+                        category_result,
+                        logger
+                    ),
+
+                    logger=logger,
+
+                    stage_name="Category Mismatch Excel Logging"
+
+                )
 
                 rejected_ideas.append({
+
                     "title": idea["title"],
+
                     "description": idea["description"],
+
                     "rejection_reason": category_result["reason"],
+
                     "rejection_type": "CATEGORY_MISMATCH",
+
                     "actual_category": category_result["actual_category"],
+
                     "relevance_score": category_result["relevance_score"]
+
                 })
 
-                logger.info("Generating another idea...")
+                logger.info(
+                    "Generating another idea..."
+                )
 
                 continue
 
             if category_status != "MATCH":
 
                 rejected_ideas.append({
+
                     "title": idea["title"],
+
                     "description": idea["description"],
+
                     "rejection_reason": (
                         f"Unexpected category status: {category_status}"
                     ),
+
                     "rejection_type": "CATEGORY_VALIDATION_ERROR"
+
                 })
 
-                logger.warning("Generating another idea...")
+                logger.warning(
+                    "Unexpected category status. "
+                    "Generating another idea..."
+                )
 
                 continue
 
-            # DIFFICULTY EVALUATION
+            # ----------------------------------------------
+            # LEVEL 9: DIFFICULTY EVALUATION
+            # ----------------------------------------------
 
-            logger.info(
-                "Running Project Difficulty Evaluation Agent..."
-            )
+            difficulty_result = execute_stage(
 
-            difficulty_result = retry_operation(
-                operation=lambda: evaluate_project_difficulty(idea),
+                operation=lambda: stage_evaluate_difficulty(
+                    idea,
+                    logger
+                ),
+
                 logger=logger,
-                operation_name="Difficulty evaluation"
+
+                stage_name="Difficulty Evaluation"
+
             )
 
-            logger.info(
-                f"Difficulty Level: {difficulty_result['difficulty_level']}"
-            )
+            # ----------------------------------------------
+            # LEVEL 10: SIMILARITY EVALUATION
+            # ----------------------------------------------
 
-            logger.info(
-                f"Difficulty Score: {difficulty_result['difficulty_score']}/100"
-            )
+            evaluation, matched_idea, vector_similarity = execute_stage(
 
-            logger.info(
-                f"Difficulty Reason: {difficulty_result['difficulty_reason']}"
-            )
+                operation=lambda: stage_evaluate_similarity(
+                    idea,
+                    logger
+                ),
 
-            logger.info(
-                f"Impact Level: {difficulty_result['impact_level']}"
-            )
-
-            logger.info(
-                f"Real World Impact: {difficulty_result['real_world_impact']}"
-            )
-
-            logger.info("Project Use Cases:")
-
-            for index, use_case in enumerate(
-                difficulty_result["project_use_cases"],
-                start=1
-            ):
-                logger.info(f"{index}. {use_case}")
-
-            logger.info(
-                f"Development Hours Without AI: "
-                f"{difficulty_result['development_hours_without_ai']}"
-            )
-
-            logger.info(
-                f"Development Time Without AI: "
-                f"{difficulty_result['development_time_without_ai']}"
-            )
-
-            logger.info(
-                f"Development Hours With AI: "
-                f"{difficulty_result['development_hours_with_ai']}"
-            )
-
-            logger.info(
-                f"Development Time With AI: "
-                f"{difficulty_result['development_time_with_ai']}"
-            )
-
-            logger.info(
-                f"Time Saved: {difficulty_result['time_saved_hours']} "
-                f"hours ({difficulty_result['time_saved']})"
-            )
-
-            logger.info(
-                f"Time Saved Percentage: "
-                f"{difficulty_result['time_saved_percentage']}%"
-            )
-
-            logger.info(
-                f"Development Time Reason: "
-                f"{difficulty_result['development_time_reason']}"
-            )
-
-            # SIMILARITY EVALUATION
-
-            logger.info("Evaluating idea similarity...")
-
-            evaluation, matched_idea, vector_similarity = retry_operation(
-                operation=lambda: evaluate_generated_idea(idea, logger),
                 logger=logger,
-                operation_name="Similarity evaluation"
+
+                stage_name="Similarity Evaluation"
+
             )
 
             status = evaluation["status"]
 
+            # ----------------------------------------------
             # INVALID SIMILARITY STATUS
+            # ----------------------------------------------
 
             if status not in ("ACCEPT", "REJECT"):
 
                 rejected_ideas.append({
+
                     "title": idea["title"],
+
                     "description": idea["description"],
+
                     "rejection_reason": (
                         f"Unexpected similarity status: {status}"
                     ),
+
                     "rejection_type": "SIMILARITY_EVALUATION_ERROR"
+
                 })
 
-                logger.warning("Generating another idea...")
+                logger.warning(
+                    "Unexpected similarity status. "
+                    "Generating another idea..."
+                )
 
                 continue
 
-            # EXCEL LOGGING
+            # ----------------------------------------------
+            # LEVEL 11: EXCEL LOGGING
+            # ----------------------------------------------
 
-            log_row = append_idea_log({
-                "status": status,
-                "user_id": user.id,
-                "username": user.username,
-                "category": selected_category,
-                "title": idea["title"],
-                "description": idea["description"],
+            log_row = execute_stage(
 
-                "category_status": category_result["status"],
-                "actual_category": category_result["actual_category"],
-                "category_relevance": category_result["relevance_score"],
-                "category_reason": category_result["reason"],
-
-                "difficulty_level": difficulty_result["difficulty_level"],
-                "difficulty_score": difficulty_result["difficulty_score"],
-                "difficulty_reason": difficulty_result["difficulty_reason"],
-
-                "impact_level": difficulty_result["impact_level"],
-                "real_world_impact": difficulty_result["real_world_impact"],
-
-                "project_use_cases": "\n".join(
-                    f"{index}. {use_case}"
-                    for index, use_case in enumerate(
-                        difficulty_result["project_use_cases"],
-                        start=1
-                    )
+                operation=lambda: stage_log_idea(
+                    user,
+                    selected_category,
+                    idea,
+                    category_result,
+                    difficulty_result,
+                    evaluation,
+                    matched_idea,
+                    vector_similarity,
+                    logger
                 ),
 
-                "estimated_working_hours_per_day":
-                    difficulty_result["estimated_working_hours_per_day"],
+                logger=logger,
 
-                "development_hours_without_ai":
-                    difficulty_result["development_hours_without_ai"],
+                stage_name="Similarity Excel Logging"
 
-                "development_time_without_ai":
-                    difficulty_result["development_time_without_ai"],
+            )
 
-                "development_hours_with_ai":
-                    difficulty_result["development_hours_with_ai"],
-
-                "development_time_with_ai":
-                    difficulty_result["development_time_with_ai"],
-
-                "development_time_reason":
-                    difficulty_result["development_time_reason"],
-
-                "time_saved_hours":
-                    difficulty_result["time_saved_hours"],
-
-                "time_saved":
-                    difficulty_result["time_saved"],
-
-                "time_saved_percentage":
-                    difficulty_result["time_saved_percentage"],
-
-                "conceptual_similarity":
-                    evaluation["max_similarity_percentage"],
-
-                "vector_similarity": vector_similarity,
-
-                "matched_idea_id":
-                    matched_idea["id"] if matched_idea else None,
-
-                "matched_idea_title":
-                    matched_idea["title"] if matched_idea else None,
-
-                "matched_idea_category":
-                    matched_idea["category"] if matched_idea else None,
-
-                "matched_idea_description":
-                    matched_idea["description"] if matched_idea else None,
-
-                "decision_reason":
-                    evaluation.get("decision_reason")
-            })
-
-            logger.info(f"Excel log created at row: {log_row}")
-
+            # ----------------------------------------------
             # SIMILARITY REJECTION
+            # ----------------------------------------------
 
             if status == "REJECT":
 
                 rejected_ideas.append({
+
                     "title": idea["title"],
+
                     "description": idea["description"],
-                    "rejection_reason": evaluation.get("decision_reason"),
+
+                    "rejection_reason": evaluation.get(
+                        "decision_reason"
+                    ),
+
                     "rejection_type": "SIMILARITY",
+
                     "similarity_percentage": evaluation.get(
                         "max_similarity_percentage"
                     )
+
                 })
 
                 logger.warning(
@@ -599,65 +1274,58 @@ def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
                     f"{Settings.IDEA_SIMILARITY_THRESHOLD}%."
                 )
 
-                logger.info("Generating another idea...")
+                logger.info(
+                    "Generating another idea..."
+                )
 
                 continue
 
+            # ----------------------------------------------
             # IDEA ACCEPTED
+            # ----------------------------------------------
 
             logger.info(
                 "IDEA PASSED CATEGORY AND SIMILARITY EVALUATION."
             )
 
-            logger.info(
-                "Attempting to save accepted idea to PostgreSQL..."
+            # ----------------------------------------------
+            # LEVEL 12: POSTGRESQL SAVE
+            # ----------------------------------------------
+
+            saved_idea = execute_stage(
+
+                operation=lambda: stage_save_idea(
+                    db,
+                    user,
+                    selected_category,
+                    idea,
+                    logger
+                ),
+
+                logger=logger,
+
+                stage_name="PostgreSQL Save"
+
             )
 
-            # POSTGRESQL SAVE
+            # ----------------------------------------------
+            # LEVEL 13: UPDATE EXCEL
+            # ----------------------------------------------
 
             try:
 
-                create_payload = AiIdeaCreate(
-                    user_id=user.id,
-                    category=selected_category,
-                    title=idea["title"],
-                    description=idea["description"]
-                )
+                execute_stage(
 
-                saved_idea = create_idea(
-                    create_payload,
-                    db
-                )
+                    operation=lambda: stage_update_excel(
+                        log_row,
+                        saved_idea,
+                        logger
+                    ),
 
-                logger.info(f"Saved idea: {saved_idea.title}")
+                    logger=logger,
 
-                logger.info(f"PostgreSQL Idea ID: {saved_idea.id}")
+                    stage_name="Excel Update"
 
-            except Exception as error:
-
-                db.rollback()
-
-                logger.exception(
-                    f"PostgreSQL save failed: {error}"
-                )
-
-                raise
-
-            # POSTGRESQL SAVE SUCCESSFUL
-
-            logger.info("POSTGRESQL SAVE SUCCESSFUL.")
-
-            # UPDATE EXCEL LOG
-
-            try:
-
-                update_idea_log(
-                    log_row,
-                    saved_idea.id
-                )
-
-                logger.info(
-                    "Excel log updated with PostgreSQL Idea ID."
                 )
 
             except Exception:
@@ -667,26 +1335,24 @@ def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
                     "saved in PostgreSQL."
                 )
 
-            # INDEX IN CHROMADB
+            # ----------------------------------------------
+            # LEVEL 14: CHROMADB INDEXING
+            # ----------------------------------------------
 
             try:
-                collection = get_idea_collection()
 
-                collection.upsert(
-                    ids=[str(saved_idea.id)],
-                    documents=[
-                        f"{saved_idea.title}. {saved_idea.description}"
-                    ],
-                    metadatas=[
-                        {
-                            "category": saved_idea.category,
-                            "title": saved_idea.title,
-                            "description": saved_idea.description
-                        }
-                    ]
+                execute_stage(
+
+                    operation=lambda: stage_index_saved_idea(
+                        saved_idea,
+                        logger
+                    ),
+
+                    logger=logger,
+
+                    stage_name="Accepted Idea ChromaDB Indexing"
+
                 )
-
-                logger.info("Accepted idea indexed in ChromaDB.")
 
             except Exception:
 
@@ -695,20 +1361,30 @@ def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
                     "already saved in PostgreSQL."
                 )
 
-            logger.info("IDEA SAVED SUCCESSFULLY.")
+            logger.info(
+                "IDEA SAVED SUCCESSFULLY."
+            )
 
             break
 
+        # --------------------------------------------------
         # PIPELINE COMPLETED
+        # --------------------------------------------------
 
         logger.info("=" * 60)
-        logger.info("AGENT PIPELINE COMPLETED SUCCESSFULLY")
+        logger.info(
+            "AGENT PIPELINE COMPLETED SUCCESSFULLY"
+        )
         logger.info("=" * 60)
 
         return {
+
             "user": user,
+
             "idea": saved_idea,
+
             "difficulty": difficulty_result
+
         }
 
     except ServiceError as error:
@@ -719,19 +1395,31 @@ def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
 
         raise
 
-    except Exception:
+    except Exception as error:
 
-        logger.exception("Unexpected pipeline error.")
+        logger.exception(
+            f"Unexpected pipeline error: {error}"
+        )
 
         raise
 
     finally:
 
-        db.close()
+        try:
 
-        logger.info("Database session closed.")
+            db.close()
 
-        for handler in logger.handlers[:]:
+            logger.info(
+                "Database session closed."
+            )
 
-            handler.close()
-            logger.removeHandler(handler)
+        except Exception:
+
+            logger.exception(
+                "Database session close failed."
+            )
+
+        cleanup_memory(logger)
+
+        # Do not close/remove shared logger handlers here.
+        # get_agent_logger may reuse this logger in later requests.
