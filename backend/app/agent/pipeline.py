@@ -1,3 +1,4 @@
+
 import time
 import random
 
@@ -25,6 +26,34 @@ from app.models.idea_md import Idea
 from app.schemas.idea_sc import GenerateIdeaRequest, AiIdeaCreate
 from app.vector_db.chroma import get_idea_collection
 from app.core.config import Settings
+
+
+RETRY_DELAY = 3
+
+
+def retry_operation(operation, logger, operation_name):
+
+    retry_attempt = 0
+
+    while True:
+
+        retry_attempt += 1
+
+        try:
+            return operation()
+
+        except Exception:
+
+            logger.exception(
+                f"{operation_name} failed "
+                f"(Attempt {retry_attempt})."
+            )
+
+            logger.warning(
+                f"Retrying {operation_name} in {RETRY_DELAY} seconds..."
+            )
+
+            time.sleep(RETRY_DELAY)
 
 
 def index_existing_ideas(ideas, logger):
@@ -244,24 +273,14 @@ def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
 
             # IDEA GENERATION
 
-            try:
-
-                idea = selected_generator(
+            idea = retry_operation(
+                operation=lambda: selected_generator(
                     generate_payload,
                     rejected_ideas
-                )
-
-            except Exception as error:
-
-                logger.exception(
-                    "Idea generation failed. Retrying generation..."
-                )
-
-                logger.warning(
-                    "No idea was generated. Trying again..."
-                )
-
-                continue
+                ),
+                logger=logger,
+                operation_name="Idea generation"
+            )
 
             logger.info(f"Generated title: {idea['title']}")
             logger.info(f"Generated description: {idea['description']}")
@@ -270,30 +289,15 @@ def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
 
             logger.info("Running Category Validation Agent...")
 
-            try:
-
-                category_result = validate_idea_category(
+            category_result = retry_operation(
+                operation=lambda: validate_idea_category(
                     selected_category=selected_category,
                     available_categories=available_categories,
                     idea=idea
-                )
-
-            except Exception as error:
-
-                logger.exception(
-                    "Category validation failed. Rejecting current idea."
-                )
-
-                rejected_ideas.append({
-                    "title": idea["title"],
-                    "description": idea["description"],
-                    "rejection_reason": str(error),
-                    "rejection_type": "CATEGORY_VALIDATION_ERROR"
-                })
-
-                logger.warning("Generating another idea...")
-
-                continue
+                ),
+                logger=logger,
+                operation_name="Category validation"
+            )
 
             category_status = category_result["status"]
 
@@ -378,26 +382,11 @@ def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
                 "Running Project Difficulty Evaluation Agent..."
             )
 
-            try:
-
-                difficulty_result = evaluate_project_difficulty(idea)
-
-            except Exception as error:
-
-                logger.exception(
-                    "Difficulty evaluation failed. Rejecting current idea."
-                )
-
-                rejected_ideas.append({
-                    "title": idea["title"],
-                    "description": idea["description"],
-                    "rejection_reason": str(error),
-                    "rejection_type": "DIFFICULTY_EVALUATION_ERROR"
-                })
-
-                logger.warning("Generating another idea...")
-
-                continue
+            difficulty_result = retry_operation(
+                operation=lambda: evaluate_project_difficulty(idea),
+                logger=logger,
+                operation_name="Difficulty evaluation"
+            )
 
             logger.info(
                 f"Difficulty Level: {difficulty_result['difficulty_level']}"
@@ -466,28 +455,11 @@ def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
 
             logger.info("Evaluating idea similarity...")
 
-            try:
-
-                evaluation, matched_idea, vector_similarity = (
-                    evaluate_generated_idea(idea, logger)
-                )
-
-            except Exception as error:
-
-                logger.exception(
-                    "Similarity evaluation failed. Rejecting current idea."
-                )
-
-                rejected_ideas.append({
-                    "title": idea["title"],
-                    "description": idea["description"],
-                    "rejection_reason": str(error),
-                    "rejection_type": "SIMILARITY_EVALUATION_ERROR"
-                })
-
-                logger.warning("Generating another idea...")
-
-                continue
+            evaluation, matched_idea, vector_similarity = retry_operation(
+                operation=lambda: evaluate_generated_idea(idea, logger),
+                logger=logger,
+                operation_name="Similarity evaluation"
+            )
 
             status = evaluation["status"]
 
@@ -679,7 +651,7 @@ def run_agent_pipeline(sel_category="RANDOM", idea_gen_kind="RANDOM"):
 
             try:
                 collection = get_idea_collection()
-                
+
                 collection.upsert(
                     ids=[str(saved_idea.id)],
                     documents=[
