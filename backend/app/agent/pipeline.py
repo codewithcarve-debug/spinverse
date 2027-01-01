@@ -122,15 +122,16 @@ def retry_operation(operation, logger, operation_name):
                 f"(Attempt {retry_attempt}): {error}"
             )
 
+            retry_delay = getattr(error, "retry_after", RETRY_DELAY)
+
             logger.warning(
                 f"Retrying {operation_name} "
-                f"in {RETRY_DELAY} seconds..."
+                f"in {retry_delay} seconds..."
             )
 
             cleanup_memory(logger)
 
-            time.sleep(RETRY_DELAY)
-
+            time.sleep(retry_delay)
 
 # ==========================================================
 # LEVEL 1: FETCH CATEGORIES
