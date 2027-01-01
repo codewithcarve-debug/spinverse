@@ -2,17 +2,17 @@
 import os
 import json
 import math
-import threading
+import time
 import requests
 import httpx
 
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
-from ollama import Client, ResponseError
 
 from app.models import User, Idea
 from app.schemas.idea_sc import GenerateIdeaRequest, AiIdeaCreate
 from app.core.config import Settings
+
 from app.core.prromt import (
     generate_idea_system_prompt,
     generate_unexplored_idea_system_prompt,
@@ -23,34 +23,42 @@ from app.core.prromt import (
 )
 
 
-# ==========================================
-# OLLAMA CLIENT
-# ==========================================
+# ==========================================================
+# OLLAMA BACKGROUND JOB CONFIGURATION
+# ==========================================================
 
 OLLAMA_HOST = os.getenv(
     "OLLAMA_HOST",
     "http://127.0.0.1:11434"
-)
+).rstrip("/")
 
 OLLAMA_PROXY_TOKEN = os.getenv("OLLAMA_PROXY_TOKEN")
 
-ollama_client = Client(
-    host=OLLAMA_HOST,
-    headers={
-        "Authorization": f"Bearer {OLLAMA_PROXY_TOKEN}"
-    } if OLLAMA_PROXY_TOKEN else {},
-    timeout=300
-)
+OLLAMA_HEADERS = {
 
-# Prevent concurrent requests within this Python process.
-ollama_lock = threading.Lock()
+    "Authorization": f"Bearer {OLLAMA_PROXY_TOKEN}"
 
+} if OLLAMA_PROXY_TOKEN else {}
+
+OLLAMA_JOB_POLL_INTERVAL = 2
+
+OLLAMA_JOB_MAX_WAIT = 1800
+
+
+# ==========================================================
+# SERVICE ERROR
+# ==========================================================
 
 class ServiceError(Exception):
 
-    def __init__(self, status_code: int, detail: str):
+    def __init__(
+        self,
+        status_code: int,
+        detail: str
+    ):
 
         self.status_code = status_code
+
         self.detail = detail
 
         super().__init__(detail)
@@ -59,83 +67,227 @@ class ServiceError(Exception):
 RANDOM_USER_API = "https://randomuser.me/api/"
 
 
-# ==========================================
-# STREAMING OLLAMA HELPER
-# ==========================================
+# ==========================================================
+# GENERATE OLLAMA RESPONSE
+# BACKGROUND JOB + POLLING
+# ==========================================================
 
 def generate_ollama_response(prompt, temperature=0):
 
-    response_parts = []
+    if not OLLAMA_PROXY_TOKEN:
+
+        raise ServiceError(
+            500,
+            "OLLAMA_PROXY_TOKEN is not configured"
+        )
+
+    model = Settings.MODEL
+
+    if not model:
+
+        raise ServiceError(
+            500,
+            "MODEL is not configured"
+        )
+
+    payload = {
+
+        "model": model,
+
+        "prompt": prompt,
+
+        "format": "json",
+
+        "stream": False,
+
+        "options": {
+
+            "temperature": temperature
+
+        }
+
+    }
 
     try:
 
-        with ollama_lock:
+        with httpx.Client(timeout=30) as client:
 
-            stream = ollama_client.generate(
-                model=Settings.MODEL,
-                prompt=prompt,
-                format="json",
-                options={
-                    "temperature": temperature
-                },
-                stream=True
+            # --------------------------------------------------
+            # STEP 1: CREATE BACKGROUND JOB
+            # --------------------------------------------------
+
+            response = client.post(
+
+                f"{OLLAMA_HOST}/proxy/jobs/generate",
+
+                json=payload,
+
+                headers=OLLAMA_HEADERS
+
             )
 
-            for chunk in stream:
+            response.raise_for_status()
 
-                if chunk.response:
-                    response_parts.append(chunk.response)
+            job_data = response.json()
 
-        response_text = "".join(response_parts)
+            job_id = job_data.get("job_id")
 
-        if not response_text.strip():
+            if not job_id:
 
-            raise ValueError(
-                "Ollama returned an empty response."
-            )
+                raise ServiceError(
+                    502,
+                    "Proxy did not return a generation job ID"
+                )
 
-        return response_text
+            # --------------------------------------------------
+            # STEP 2: POLL JOB STATUS
+            # --------------------------------------------------
 
-    except ResponseError as error:
+            start_time = time.monotonic()
 
-        status_code = getattr(
-            error,
-            "status_code",
-            502
-        )
+            while True:
 
-        if status_code == 524:
+                elapsed_time = (
+                    time.monotonic() - start_time
+                )
 
-            raise ServiceError(
-                524,
-                f"Cloudflare 524 timeout: {str(error)}"
-            )
+                if elapsed_time > OLLAMA_JOB_MAX_WAIT:
+
+                    raise ServiceError(
+                        504,
+                        "Ollama generation exceeded maximum wait time"
+                    )
+
+                status_response = client.get(
+
+                    f"{OLLAMA_HOST}/proxy/jobs/{job_id}",
+
+                    headers=OLLAMA_HEADERS
+
+                )
+
+                status_response.raise_for_status()
+
+                job_status = status_response.json()
+
+                current_status = job_status.get("status")
+
+                # --------------------------------------------------
+                # COMPLETED
+                # --------------------------------------------------
+
+                if current_status == "completed":
+
+                    result = job_status.get("result")
+
+                    if not isinstance(result, dict):
+
+                        raise ServiceError(
+                            502,
+                            "Invalid Ollama job result"
+                        )
+
+                    generated_text = result.get("response", "")
+
+                    if (
+                        not isinstance(generated_text, str)
+                        or not generated_text.strip()
+                    ):
+
+                        raise ServiceError(
+                            502,
+                            "Ollama returned an empty response"
+                        )
+
+                    return generated_text
+
+                # --------------------------------------------------
+                # FAILED
+                # --------------------------------------------------
+
+                if current_status == "failed":
+
+                    raise ServiceError(
+
+                        502,
+
+                        "Ollama generation failed: "
+                        f"{job_status.get('error')}"
+
+                    )
+
+                # --------------------------------------------------
+                # VALIDATE STATUS
+                # --------------------------------------------------
+
+                if current_status not in ("queued", "running"):
+
+                    raise ServiceError(
+                        502,
+                        f"Unknown job status: {current_status}"
+                    )
+
+                # --------------------------------------------------
+                # WAIT BEFORE NEXT POLL
+                # --------------------------------------------------
+
+                time.sleep(
+                    OLLAMA_JOB_POLL_INTERVAL
+                )
+
+    except ServiceError:
+
+        raise
+
+    except httpx.HTTPStatusError as error:
+
+        status_code = error.response.status_code
 
         raise ServiceError(
-            502,
-            f"Ollama request failed: {str(error)}"
+
+            status_code,
+
+            f"Ollama proxy HTTP error: {error.response.text}"
+
         )
 
-    except (httpx.HTTPError, ConnectionError, TimeoutError) as error:
+    except httpx.HTTPError as error:
 
         raise ServiceError(
+
             502,
-            f"Unable to connect to Ollama: {str(error)}"
+
+            f"Unable to communicate with Ollama proxy: {str(error)}"
+
+        )
+
+    except Exception as error:
+
+        raise ServiceError(
+
+            500,
+
+            f"Unexpected Ollama error: {str(error)}"
+
         )
 
 
-# ==========================================
+# ==========================================================
 # GET RANDOM USER
-# ==========================================
+# ==========================================================
 
 def get_random_user(db: Session):
 
     try:
 
         response = requests.get(
+
             RANDOM_USER_API,
+
             params={"results": 1},
+
             timeout=10
+
         )
 
         response.raise_for_status()
@@ -149,10 +301,15 @@ def get_random_user(db: Session):
         )
 
         existing_user = db.query(User).filter(
+
             or_(
+
                 User.email == email,
+
                 User.username == username
+
             )
+
         ).first()
 
         if existing_user:
@@ -163,23 +320,35 @@ def get_random_user(db: Session):
             )
 
         user = User(
+
             username=username,
+
             email=email,
+
             password_hash=None,
+
             first_name=user_json["name"]["first"],
+
             last_name=user_json["name"]["last"],
+
             category="AI",
+
             role="USER",
+
             is_subscriber=False,
+
         )
 
         db.add(user)
+
         db.commit()
+
         db.refresh(user)
 
         return user
 
     except ServiceError:
+
         raise
 
     except (KeyError, IndexError, TypeError):
@@ -210,42 +379,53 @@ def get_random_user(db: Session):
         )
 
 
-# ==========================================
+# ==========================================================
 # GENERATE IDEA
-# ==========================================
+# ==========================================================
 
 def generate_idea(payload: GenerateIdeaRequest, rejected_ideas=None):
 
     try:
 
         response_text = generate_ollama_response(
+
             prompt=generate_idea_system_prompt(
                 payload.category,
                 rejected_ideas
             ),
+
             temperature=0.7
+
         )
 
         idea = json.loads(response_text)
 
         if not isinstance(idea, dict):
+
             raise ValueError("Invalid idea format")
 
         title = idea.get("type")
+
         description = idea.get("request")
 
         if not isinstance(title, str) or not title.strip():
+
             raise ValueError("Invalid project title")
 
         if not isinstance(description, str) or not description.strip():
+
             raise ValueError("Invalid project request")
 
         return {
+
             "title": title.strip(),
+
             "description": description.strip()
+
         }
 
     except ServiceError:
+
         raise
 
     except (ValueError, KeyError, TypeError) as error:
@@ -256,9 +436,9 @@ def generate_idea(payload: GenerateIdeaRequest, rejected_ideas=None):
         )
 
 
-# ==========================================
+# ==========================================================
 # GENERATE UNEXPLORED IDEA
-# ==========================================
+# ==========================================================
 
 def generate_unexplored_idea(
     payload: GenerateIdeaRequest,
@@ -268,33 +448,44 @@ def generate_unexplored_idea(
     try:
 
         response_text = generate_ollama_response(
+
             prompt=generate_unexplored_idea_system_prompt(
                 payload.category,
                 rejected_ideas
             ),
+
             temperature=0.7
+
         )
 
         idea = json.loads(response_text)
 
         if not isinstance(idea, dict):
+
             raise ValueError("Invalid idea format")
 
         title = idea.get("type")
+
         description = idea.get("request")
 
         if not isinstance(title, str) or not title.strip():
+
             raise ValueError("Invalid project title")
 
         if not isinstance(description, str) or not description.strip():
+
             raise ValueError("Invalid project request")
 
         return {
+
             "title": title.strip(),
+
             "description": description.strip()
+
         }
 
     except ServiceError:
+
         raise
 
     except (ValueError, KeyError, TypeError) as error:
@@ -305,9 +496,9 @@ def generate_unexplored_idea(
         )
 
 
-# ==========================================
+# ==========================================================
 # VALIDATE IDEA CATEGORY
-# ==========================================
+# ==========================================================
 
 def validate_idea_category(
     selected_category,
@@ -318,52 +509,79 @@ def validate_idea_category(
     try:
 
         response_text = generate_ollama_response(
+
             prompt=generate_category_validation_prompt(
+
                 selected_category=selected_category,
+
                 available_categories=available_categories,
+
                 title=idea["title"],
+
                 description=idea["description"]
+
             ),
+
             temperature=0
+
         )
 
         result = json.loads(response_text)
 
         if not isinstance(result, dict):
+
             raise ValueError("Invalid response format")
 
         status = result.get("status")
+
         actual_category = result.get("actual_category")
+
         relevance_score = result.get("relevance_score")
+
         reason = result.get("reason")
 
         if status not in ["MATCH", "MISMATCH"]:
+
             raise ValueError("Invalid category status")
 
         if actual_category not in available_categories:
+
             raise ValueError(
                 "Actual category is not present in database"
             )
 
         if (
+
             not isinstance(relevance_score, (int, float))
+
             or isinstance(relevance_score, bool)
+
             or not 0 <= relevance_score <= 100
+
         ):
+
             raise ValueError("Invalid relevance score")
 
         if not isinstance(reason, str) or not reason.strip():
+
             raise ValueError("Invalid validation reason")
 
         return {
+
             "selected_category": selected_category,
+
             "actual_category": actual_category,
+
             "status": status,
+
             "relevance_score": relevance_score,
+
             "reason": reason.strip()
+
         }
 
     except ServiceError:
+
         raise
 
     except (ValueError, KeyError, TypeError) as error:
@@ -374,9 +592,9 @@ def validate_idea_category(
         )
 
 
-# ==========================================
+# ==========================================================
 # EVALUATE PROJECT DIFFICULTY
-# ==========================================
+# ==========================================================
 
 def evaluate_project_difficulty(
     idea,
@@ -386,9 +604,13 @@ def evaluate_project_difficulty(
     try:
 
         if (
+
             not isinstance(daily_working_hours, (int, float))
+
             or isinstance(daily_working_hours, bool)
+
             or not 6 <= daily_working_hours <= 8
+
         ):
 
             raise ValueError(
@@ -396,11 +618,17 @@ def evaluate_project_difficulty(
             )
 
         response_text = generate_ollama_response(
+
             prompt=evaluate_project_difficulty_prompt(
+
                 title=idea["title"],
+
                 description=idea["description"]
+
             ),
+
             temperature=0
+
         )
 
         result = json.loads(response_text)
@@ -412,7 +640,9 @@ def evaluate_project_difficulty(
             )
 
         level = result.get("difficulty_level")
+
         score = result.get("difficulty_score")
+
         difficulty_reason = result.get("difficulty_reason")
 
         valid_levels = [
@@ -423,13 +653,19 @@ def evaluate_project_difficulty(
         ]
 
         if level not in valid_levels:
+
             raise ValueError("Invalid difficulty level.")
 
         if (
+
             not isinstance(score, (int, float))
+
             or isinstance(score, bool)
+
             or not math.isfinite(score)
+
             or not 0 <= score <= 100
+
         ):
 
             raise ValueError(
@@ -437,8 +673,11 @@ def evaluate_project_difficulty(
             )
 
         if (
+
             not isinstance(difficulty_reason, str)
+
             or not difficulty_reason.strip()
+
         ):
 
             raise ValueError(
@@ -446,15 +685,21 @@ def evaluate_project_difficulty(
             )
 
         expected_level = (
+
             "EASY" if score <= 25 else
+
             "MEDIUM" if score <= 50 else
+
             "HARD" if score <= 75 else
+
             "VERY HARD"
+
         )
 
         level = expected_level
 
         impact_level = result.get("impact_level")
+
         real_world_impact = result.get("real_world_impact")
 
         valid_impact_levels = [
@@ -465,11 +710,15 @@ def evaluate_project_difficulty(
         ]
 
         if impact_level not in valid_impact_levels:
+
             raise ValueError("Invalid impact level.")
 
         if (
+
             not isinstance(real_world_impact, str)
+
             or not real_world_impact.strip()
+
         ):
 
             raise ValueError(
@@ -479,8 +728,11 @@ def evaluate_project_difficulty(
         project_use_cases = result.get("project_use_cases")
 
         if (
+
             not isinstance(project_use_cases, list)
+
             or not 3 <= len(project_use_cases) <= 5
+
         ):
 
             raise ValueError(
@@ -492,8 +744,11 @@ def evaluate_project_difficulty(
         for use_case in project_use_cases:
 
             if (
+
                 not isinstance(use_case, str)
+
                 or not use_case.strip()
+
             ):
 
                 raise ValueError(
@@ -527,8 +782,11 @@ def evaluate_project_difficulty(
         )
 
         if (
+
             not isinstance(development_time_reason, str)
+
             or not development_time_reason.strip()
+
         ):
 
             raise ValueError(
@@ -536,18 +794,25 @@ def evaluate_project_difficulty(
             )
 
         development_time = calculate_development_time(
+
             hours_without_ai=hours_without_ai,
+
             hours_with_ai=hours_with_ai,
+
             daily_working_hours=daily_working_hours
+
         )
 
         return {
 
             "difficulty_level": level,
+
             "difficulty_score": score,
+
             "difficulty_reason": difficulty_reason.strip(),
 
             "impact_level": impact_level,
+
             "real_world_impact": real_world_impact.strip(),
 
             "project_use_cases": validated_use_cases,
@@ -583,9 +848,11 @@ def evaluate_project_difficulty(
             "time_saved_percentage": development_time[
                 "time_saved_percentage"
             ]
+
         }
 
     except ServiceError:
+
         raise
 
     except (ValueError, KeyError, TypeError) as error:
@@ -596,25 +863,34 @@ def evaluate_project_difficulty(
         )
 
 
-# ==========================================
+# ==========================================================
 # CREATE IDEA
-# ==========================================
+# ==========================================================
 
 def create_idea(payload: AiIdeaCreate, db: Session):
 
     try:
 
         title = payload.title.strip()
+
         description = payload.description.strip()
 
         existing_idea = db.scalar(
+
             select(Idea).where(
+
                 and_(
+
                     Idea.category == payload.category,
+
                     Idea.title == title,
+
                     Idea.description == description
+
                 )
+
             )
+
         )
 
         if existing_idea:
@@ -625,19 +901,27 @@ def create_idea(payload: AiIdeaCreate, db: Session):
             )
 
         new_idea = Idea(
+
             user_id=payload.user_id,
+
             category=payload.category,
+
             title=title,
+
             description=description
+
         )
 
         db.add(new_idea)
+
         db.commit()
+
         db.refresh(new_idea)
 
         return new_idea
 
     except ServiceError:
+
         raise
 
     except Exception:
@@ -650,35 +934,55 @@ def create_idea(payload: AiIdeaCreate, db: Session):
         )
 
 
-# ==========================================
+# ==========================================================
 # EVALUATE IDEA SIMILARITY
-# ==========================================
+# ==========================================================
 
 def evaluate_idea_similarity(idea, existing_ideas):
 
     try:
 
         response_text = generate_ollama_response(
+
             prompt=evaluate_idea_similarity_prompt(
+
                 idea,
-                json.dumps(existing_ideas, indent=2),
+
+                json.dumps(
+                    existing_ideas,
+                    indent=2
+                ),
+
                 Settings.IDEA_SIMILARITY_THRESHOLD
+
             ),
+
             temperature=0.7
+
         )
 
         result = json.loads(response_text)
 
         if not isinstance(result, dict):
-            raise ValueError("Invalid similarity evaluation response")
 
-        percentage = result.get("max_similarity_percentage")
+            raise ValueError(
+                "Invalid similarity evaluation response"
+            )
+
+        percentage = result.get(
+            "max_similarity_percentage"
+        )
 
         if (
+
             not isinstance(percentage, (int, float))
+
             or isinstance(percentage, bool)
+
             or not math.isfinite(percentage)
+
             or not 0 <= percentage <= 100
+
         ):
 
             raise ValueError(
@@ -686,14 +990,19 @@ def evaluate_idea_similarity(idea, existing_ideas):
             )
 
         result["status"] = (
+
             "REJECT"
+
             if percentage > Settings.IDEA_SIMILARITY_THRESHOLD
+
             else "ACCEPT"
+
         )
 
         return result
 
     except ServiceError:
+
         raise
 
     except (ValueError, KeyError, TypeError) as error:
