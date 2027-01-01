@@ -111,57 +111,77 @@ def retrieve_similar_ideas(idea, n_results=5):
 
 def evaluate_generated_idea(idea, logger):
 
-    similar_ideas = retrieve_similar_ideas(idea)
+    try:
+        logger.info("Retrieving similar ideas from ChromaDB...")
 
-    existing_ideas = []
+        similar_ideas = retrieve_similar_ideas(idea)
 
-    for index, idea_id in enumerate(similar_ideas["ids"][0]):
+        logger.info("Similar ideas retrieved successfully.")
 
-        metadata = similar_ideas["metadatas"][0][index]
+        existing_ideas = []
 
-        existing_ideas.append({
-            "id": idea_id,
-            "title": metadata["title"],
-            "description": metadata["description"],
-            "category": metadata["category"]
-        })
+        for index, idea_id in enumerate(similar_ideas["ids"][0]):
 
-    evaluation = evaluate_idea_similarity(
-        idea,
-        existing_ideas
-    )
+            metadata = similar_ideas["metadatas"][0][index]
 
-    matched_idea = None
-    vector_similarity = None
+            existing_ideas.append({
+                "id": idea_id,
+                "title": metadata["title"],
+                "description": metadata["description"],
+                "category": metadata["category"]
+            })
 
-    if similar_ideas["ids"][0]:
-
-        matched_idea = existing_ideas[0]
-
-        distance = similar_ideas["distances"][0][0]
-
-        vector_similarity = round(
-            (1 - distance) * 100,
-            2
+        logger.info(
+            f"Found {len(existing_ideas)} similar ideas."
         )
 
-    logger.info(
-        f"Conceptual Similarity: "
-        f"{evaluation['max_similarity_percentage']}%"
-    )
+        logger.info("Calling Similarity Evaluation Agent...")
 
-    logger.info(f"Similarity Status: {evaluation['status']}")
+        evaluation = evaluate_idea_similarity(
+            idea,
+            existing_ideas
+        )
 
-    logger.info(
-        f"Similarity Reason: "
-        f"{evaluation.get('decision_reason', 'No decision reason provided.')}"
-    )
+        logger.info("Similarity Evaluation Agent completed.")
 
-    if vector_similarity is not None:
-        logger.info(f"Vector Similarity: {vector_similarity}%")
+        matched_idea = None
+        vector_similarity = None
 
-    return evaluation, matched_idea, vector_similarity
+        if similar_ideas["ids"][0]:
 
+            matched_idea = existing_ideas[0]
+
+            distance = similar_ideas["distances"][0][0]
+
+            vector_similarity = round(
+                (1 - distance) * 100,
+                2
+            )
+
+        logger.info(
+            f"Conceptual Similarity: "
+            f"{evaluation['max_similarity_percentage']}%"
+        )
+
+        logger.info(f"Similarity Status: {evaluation['status']}")
+
+        logger.info(
+            f"Similarity Reason: "
+            f"{evaluation.get('decision_reason', 'No decision reason provided.')}"
+        )
+
+        if vector_similarity is not None:
+            logger.info(f"Vector Similarity: {vector_similarity}%")
+
+        return evaluation, matched_idea, vector_similarity
+
+    except Exception as error:
+
+        logger.exception(
+            f"Error inside evaluate_generated_idea(): {error}"
+        )
+
+        raise
 
 def display_categories(db, logger):
 
