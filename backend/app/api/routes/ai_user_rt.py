@@ -125,7 +125,7 @@ def conversation(
                 raise HTTPException(
                     status_code=403,
                     detail=(
-                        "AI conversation is currently unavailable on the live platform. "
+                        "AI based conversation is currently unavailable on the live platform. "
                         "Please run the agent locally."
                     )
                 )
