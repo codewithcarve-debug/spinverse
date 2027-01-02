@@ -1,62 +1,153 @@
-
 # 🚀 Spinverse
 
 **Discover Ideas. Explore Possibilities. Build Something Amazing.**
 
 Spinverse is an AI-powered project idea discovery platform that helps developers find inspiration and turn ideas into real-world projects.
 
-### ✨ Features
+## ✨ Features
 
 - 🎡 **Spin Wheel:** Discover random project ideas with an interactive wheel.
-- 🤖 **AI Idea Generation:** Generate creative project ideas using AI.
+- 🤖 **AI Idea Generation (Local Only):** Generate creative project ideas using a locally running AI agent. Not available on the live platform.
 - 🌍 **Community Ideas:** Explore projects shared by other developers.
 - ❤️ **Idea Management:** Save, explore, and track your favourite ideas.
-- 💬 **AI Project Assistant:** Get project requirements, guidance, and development support.
+- 💬 **AI Project Assistant (Local Only):** Discuss project requirements, guidance, and development approaches with AI users. Not available on the live platform.
 - 🌐 **Multi-language Support:** Translate AI conversations into multiple languages.
+
+> **⚠️ AI Feature Availability**
+>
+> Ollama-powered AI features are currently available only in the local development environment.
+>
+> - AI Idea Generation Agent — Not available on the live platform.
+> - AI Project Assistant Conversations — Not available on the live platform.
+>
+> These features require locally running Ollama models and supporting resources. Refer to the local AI setup instructions below.
 
 ---
 
-### 🛠️ AI Setup Requirements
+## 🏗️ Project Architecture
 
-Spinverse uses **Ollama** to run a locally hosted Qwen language model. The deployed backend connects to the local AI service through **Cloudflare Tunnel** for AI features that require remote access.
+Spinverse uses a separate local AI environment for its Ollama-powered features.
 
-To use these AI-powered features:
+| Component | Technology / Environment |
+|---|---|
+| Frontend | React |
+| Backend | FastAPI |
+| Database | PostgreSQL |
+| AI Model | Ollama – Qwen |
+| Vector Database | ChromaDB |
+| Embedding Model | all-MiniLM-L6-v2 |
+| Frontend Hosting | Vercel |
+| Backend Hosting | Render |
 
-1. Install [Ollama](https://ollama.com/) on your computer.
-2. Download the required Qwen model:
+### Production vs Local Environment
 
-   ```bash
-   ollama pull qwen3:1.7b
-   ```
+Spinverse's main platform is deployed independently of the local AI environment.
 
-3. Keep Ollama running on your computer.
-4. Configure Cloudflare Tunnel to securely connect your local AI service with the deployed backend.
+Some AI features require local model inference and vector-processing resources. Therefore, these features are intentionally disabled on the deployed platform.
+
+| Feature | Live Platform | Local Environment |
+|---|---|---|
+| Authentication | Available | Available |
+| Spin Wheel | Available | Available |
+| Community Ideas | Available | Available |
+| Idea Management | Available | Available |
+| AI Idea Generation Agent | Not Available | Available |
+| AI Project Assistant Conversations | Not Available | Available |
+| ChromaDB Similarity Retrieval | Not Available | Available |
+
+### Why Are Some AI Features Local Only?
+
+Running language models and vector retrieval requires sufficient CPU, RAM, and computational resources.
+
+The available free hosting resources cannot guarantee reliable inference performance and acceptable response times for these workloads.
+
+Therefore, Ollama-based features are intentionally restricted to the local development environment rather than compromising the production user experience.
+
+---
+
+## 🛠️ Local AI Setup Requirements
+
+**Ollama-powered features are not available on the live Spinverse platform.**
+
+Spinverse uses [Ollama](https://ollama.com/) to run a locally hosted Qwen language model.
+
+The following features require a local Ollama installation:
+
+1. AI Idea Generation Agent.
+2. AI Project Assistant Conversations.
+
+### 1. Install Ollama
+
+Download and install Ollama:
+
+https://ollama.com/
+
+### 2. Download the Required Qwen Model
+
+Open your terminal and execute:
+
+```bash
+ollama pull qwen3:1.7b
+```
+
+Verify that the model is installed:
+
+```bash
+ollama list
+```
+
+### 3. Start Ollama
+
+Make sure Ollama is running on your computer.
+
+The default local Ollama endpoint is:
+
+```text
+http://127.0.0.1:11434
+```
 
 **Important Notes:**
-- Your computer must remain powered on and connected to the internet while using AI features that depend on your local Ollama service.
-- Those AI features will be unavailable when your local Ollama service is offline.
-- The Spinverse website remains accessible independently of your local AI service.
+
+- Your computer must remain powered on while using local AI features.
+- Ollama must be running before making AI requests.
+- AI features that depend on local Ollama are unavailable when the local service is offline.
+- The deployed Spinverse website remains accessible independently of your local AI service.
+- Cloudflare Tunnel is not required.
 - Do not expose your Ollama API publicly without authentication or access controls.
 
 ---
 
-### 🤖 AI Idea Generation (Local Execution)
+## 🤖 AI Idea Generation Agent — Local Only
 
-The AI Idea Generation Agent runs locally on your laptop using **Ollama and ChromaDB**.
+<badge color="warning">Not Available on Live Platform</badge>
+
+The AI Idea Generation Agent runs locally using **Ollama, ChromaDB, and an embedding model**.
+
+It generates project ideas, validates their categories, evaluates project difficulty, and checks similarity against existing ideas using vector retrieval.
 
 Idea generation is disabled on the deployed API and can only be executed through your local backend.
 
-#### 1. Clone the Repository
+### 1. Clone the Repository
 
-Clone the Spinverse repository and set up the backend locally.
+Clone the Spinverse repository:
 
-#### 2. Create Environment Configuration
+```bash
+git clone <repository-url>
+```
+
+Navigate to the backend directory:
+
+```bash
+cd spinverse/backend
+```
+
+### 2. Create Environment Configuration
 
 Create a `.env` file inside the backend directory.
 
-#### 3. Generate a Secret Key
+### 3. Generate a Secret Key
 
-Generate a secure secret key for local authentication by running this command in your terminal:
+Generate a secure secret key for local authentication:
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(64))"
@@ -64,195 +155,186 @@ python -c "import secrets; print(secrets.token_urlsafe(64))"
 
 Copy the generated value and use it as your local `SECRET_KEY`.
 
-#### 4. Configure Local Environment Variables
+### 4. Configure Local Environment Variables
 
 Add the following configuration to your local `.env` file:
 
 ```env
-# Application need
+# Application Configuration
 APP_NAME="Spinverse API"
 DATABASE_URL=postgresql+psycopg2://<username>:<password>@localhost:5432/<db_name>
+
 SECRET_KEY=paste_your_generated_local_secret_key
 ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=60
-IDEA_SIMILARITY_THRESHOLD=40
 
-# Chroma Db
+# AI Configuration
+MODEL=qwen3:1.7b
+IDEA_SIMILARITY_THRESHOLD=40
 EMBEDDING_MODEL=all-MiniLM-L6-v2
 
 # Ollama Configuration
 OLLAMA_HOST=http://127.0.0.1:11434
-MODEL=qwen3:1.7b
 
-# Cors Originins
+# CORS Configuration
 CORS_ORIGINS=http://localhost:5173,http://localhost:5174,http://localhost:5175,http://127.0.0.1:5173,http://127.0.0.1:5174
 
-# Use to distinguish belongs to live or local
+# Feature Availability
 ALLOW_OLLAMA_USE_PROXY=False
 ALLOW_IDEA_GENERATION=True
 ALLOW_CONVERSATION=True
 ```
 
-**Database Configuration:**
+**Database Configuration**
 
 Choose the database connection according to where you want generated ideas to be stored:
 
 - **Local PostgreSQL:** Use your local PostgreSQL connection string to store ideas in your local database.
 - **Production PostgreSQL:** Use your production PostgreSQL connection string if you want locally generated ideas to appear on the deployed Spinverse website.
 
-#### 5. Install and Start Ollama
+When using the production database, ensure that your database credentials and connection permissions are configured securely.
 
-Install [Ollama](https://ollama.com/) and download the required model:
+### 5. Install Python Dependencies
+
+Create and activate a Python virtual environment:
+
+```bash
+python -m venv venv
+```
+
+For Windows:
+
+```bash
+venv\Scripts\activate
+```
+
+Install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+### 6. Install and Start Ollama
+
+Download the required model:
 
 ```bash
 ollama pull qwen3:1.7b
 ```
 
-Make sure Ollama is running on your laptop.
+Ensure Ollama is running locally.
 
-#### 6. Set Up Python Environment
+### 7. Run the Backend
 
-Activate your Python virtual environment and install the backend dependencies.
+Start the FastAPI backend:
 
-#### 7. Run the Backend
+```bash
+py main.py
+```
 
-Start your local FastAPI backend and execute the AI Idea Generation Agent.
+Local API:
 
-**Local Environment Notes:**
-- Only the AI Idea Generation Agent needs to run locally.
-- `OLLAMA_HOST` points directly to your locally running Ollama service.
-- `ALLOW_OLLAMA_USE_PROXY=False` ensures the local backend connects directly to Ollama without using the authenticated proxy.
-- `OLLAMA_PROXY_TOKEN` is not required for direct local Ollama connections.
+```text
+http://127.0.0.1:8000/api
+```
+
+API documentation:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+### 8. Run the Frontend
+
+Navigate to the frontend directory:
+
+```bash
+cd ../frontend
+```
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Start the React application:
+
+```bash
+npm run dev
+```
+
+Open the local frontend URL displayed in your terminal.
+
+### Local Agent Execution Notes
+
+- The AI Idea Generation Agent must run through your local backend.
+- `OLLAMA_HOST` points directly to your local Ollama service.
+- `ALLOW_OLLAMA_USE_PROXY=False` ensures direct local Ollama connectivity.
+- `OLLAMA_PROXY_TOKEN` is not required for direct local connections.
 - `ALLOW_IDEA_GENERATION=True` enables local idea generation.
-- Cloudflare Tunnel is not required for local idea generation.
 - ChromaDB uses local persistent storage for storing and retrieving idea embeddings.
+- The embedding model converts idea descriptions into vectors.
 - Your laptop must remain powered on while the local agent is running.
 - Accepted ideas are saved to whichever PostgreSQL database is configured in `DATABASE_URL`.
 
 ---
 
-### ☁️ Configure Cloudflare Tunnel for Live AI Features
+## 💬 AI Project Assistant — Local Only
 
-The deployed Spinverse backend uses **Cloudflare Tunnel** to communicate with the Ollama service running on your local laptop.
+<badge color="warning">Not Available on Live Platform</badge>
 
-This setup uses an authenticated Ollama proxy to protect your local Ollama API.
+The AI Project Assistant allows users to have conversations with AI users about their selected project ideas.
 
-#### Prerequisite: Deploy Spinverse First
+It helps developers understand project requirements, discuss implementation approaches, and receive development guidance.
 
-Before testing the Cloudflare Tunnel integration with Spinverse, you must deploy your application to a live hosting platform.
+**Important:** AI conversations are currently available only in the local development environment because the Ollama language model is not deployed on the live production server.
 
-If you want a free deployment option, you can use:
+### How to Enable AI Conversations
+
+1. Install Ollama on your computer.
+2. Download the required Qwen model:
+
+   ```bash
+   ollama pull qwen3:1.7b
+   ```
+
+3. Make sure Ollama is running.
+4. Start the Spinverse backend locally.
+5. Configure the following environment variable:
+
+   ```env
+   ALLOW_CONVERSATION=True
+   ```
+
+### Conversation Availability Notes
+
+- AI conversations with AI users are available only through the local backend.
+- The local backend communicates directly with Ollama.
+- AI conversations are disabled on the deployed Spinverse platform.
+- The live platform remains accessible, but its AI Project Assistant conversation functionality is unavailable.
+- Cloudflare Tunnel is not required for local conversations.
+- Conversation history is stored by the local backend.
+- Your laptop must remain powered on while using the AI Project Assistant.
+
+---
+
+## ☁️ Live Platform Configuration (Render)
+
+The deployed Spinverse backend runs on Render and connects to the production PostgreSQL database.
+
+AI Idea Generation and AI Project Assistant Conversations are intentionally disabled on the live API.
+
+The deployed application continues to provide its regular platform features independently of local Ollama.
+
+### Deployment Providers
+
+You can use the following platforms for deployment:
 
 - **Backend:** [Render](https://render.com/)
 - **Frontend:** [Vercel](https://vercel.com/)
 
-Deploy your FastAPI backend on Render and your React frontend on Vercel.
-
-Once both are deployed and connected, you can configure Cloudflare Tunnel to connect your live backend with your locally running Ollama proxy.
-
-You can complete the local Ollama and proxy setup beforehand, but end-to-end testing of the live integration requires a deployed backend.
-
-**Note:** Free hosting plans have usage limits and availability restrictions. Check the providers' current plans before deployment.
-
-#### 1. Install Cloudflared
-
-Download and install Cloudflared for your operating system:
-
-[Cloudflare Tunnel Installation Guide](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)
-
-Verify the installation:
-
-```bash
-cloudflared --version
-```
-
-#### 2. Start Ollama
-
-Make sure Ollama is running on your laptop.
-
-Your local Ollama service should be available at:
-
-```text
-http://127.0.0.1:11434
-```
-
-Download the required model if you have not already:
-
-```bash
-ollama pull qwen3:1.7b
-```
-
-#### 3. Start the Authenticated Ollama Proxy
-
-Start your authenticated Ollama proxy service.
-
-In this setup, the proxy runs on:
-
-```text
-http://127.0.0.1:11435
-```
-
-The proxy authenticates incoming requests using `OLLAMA_PROXY_TOKEN` before forwarding them to Ollama.
-
-#### 4. Start Cloudflare Quick Tunnel
-
-Open another terminal and execute:
-
-```bash
-cloudflared tunnel --url http://localhost:11435
-```
-
-Cloudflared will generate a public HTTPS URL similar to:
-
-```text
-https://your-random-name.trycloudflare.com
-```
-
-Copy the generated URL.
-
-**Important:** Keep the Cloudflared terminal running. The Quick Tunnel URL may change whenever you restart the tunnel.
-
-#### 5. Configure Render Environment Variables
-
-Open your Spinverse backend service in the Render Dashboard.
-
-Navigate to **Environment** and configure:
-
-```env
-OLLAMA_HOST=https://your-random-name.trycloudflare.com
-OLLAMA_PROXY_TOKEN=your_proxy_authentication_token
-ALLOW_OLLAMA_USE_PROXY=True
-```
-
-Use the actual URL generated by Cloudflare and the same authentication token configured in your local proxy.
-
-Save the environment variables and allow Render to redeploy if required.
-
-#### 6. Verify the Connection
-
-Make sure all three services are running:
-
-- Ollama on port `11434`.
-- Authenticated Ollama proxy on port `11435`.
-- Cloudflare Tunnel forwarding traffic to port `11435`.
-
-Test the AI Project Assistant from the deployed Spinverse website.
-
-**Cloudflare Tunnel Notes:**
-- Your laptop must remain powered on and connected to the internet.
-- Ollama, the proxy and Cloudflare Tunnel must remain running for remote AI features to work.
-- Do not expose the raw Ollama API publicly. Use the authenticated proxy.
-- Never commit your proxy token or other credentials to GitHub.
-- For a permanent URL, configure a named Cloudflare Tunnel with your own domain instead of using a Quick Tunnel.
-- Cloudflare Tunnel is required for remote AI features such as Chat, but not for local Idea Generation.
-
----
-
-### ☁️ Live Environment Configuration (Render)
-
-The deployed Spinverse backend runs on Render and connects to the production PostgreSQL database.
-
-Idea generation is intentionally disabled on the live API. Other application features, including Chat, can continue using the configured AI proxy and Cloudflare Tunnel.
+### Render Environment Variables
 
 Configure the following environment variables in your Render dashboard:
 
@@ -265,52 +347,59 @@ SECRET_KEY=your_production_secret_key
 ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=60
 
+# AI Configuration
 MODEL=qwen3:1.7b
 IDEA_SIMILARITY_THRESHOLD=40
 EMBEDDING_MODEL=all-MiniLM-L6-v2
 
-OLLAMA_HOST=your_cloudflare_tunnel_url
-OLLAMA_PROXY_TOKEN=your_proxy_authentication_token
-ALLOW_OLLAMA_USE_PROXY=True
-
+# Feature Availability
 ALLOW_IDEA_GENERATION=False
+ALLOW_CONVERSATION=False
 ```
 
-**Live Environment Notes:**
+### Live Environment Notes
+
 - `ALLOW_IDEA_GENERATION=False` prevents idea generation through the deployed API.
-- `OLLAMA_HOST` points to the Cloudflare Tunnel endpoint used by the live backend.
-- `ALLOW_OLLAMA_USE_PROXY=True` enables authenticated proxy communication for live AI features.
-- `OLLAMA_PROXY_TOKEN` is required when the backend uses the authenticated Ollama proxy.
-- The production database stores application data.
-- Chat and other AI features can continue using the existing Cloudflare Tunnel setup.
-- Keep your Cloudflare Tunnel and Ollama service running while remote AI features depend on them.
+- `ALLOW_CONVERSATION=False` disables AI conversations on the deployed platform.
+- Ollama is not hosted on the production server.
+- Cloudflare Tunnel is not required.
+- ChromaDB-based local idea retrieval is not used by the deployed Agent.
+- The production PostgreSQL database stores the platform's application data.
+- Regular Spinverse features remain available independently of local AI services.
 
 ---
 
-### 🔐 Environment Configuration Summary
+## 📋 Environment Configuration Summary
 
 | Configuration | Live (Render) | Local (Laptop) |
 |---|---|---|
 | Backend | Render | Local FastAPI |
 | Frontend | Vercel | Local React |
 | Database | Production PostgreSQL | Local or Production PostgreSQL |
-| Ollama | Cloudflare Tunnel | Local Ollama |
-| ChromaDB | Not used for local agent execution | Local persistent storage |
-| `OLLAMA_HOST` | Cloudflare Tunnel URL | `http://127.0.0.1:11434` |
-| `OLLAMA_PROXY_TOKEN` | Required | Not required for direct connection |
-| `ALLOW_OLLAMA_USE_PROXY` | `True` | `False` |
+| Ollama | Not deployed | Local Ollama |
+| ChromaDB | Not used by Agent | Local persistent storage |
+| Embedding Model | Not used by Agent | all-MiniLM-L6-v2 |
+| `OLLAMA_HOST` | Not required | `http://127.0.0.1:11434` |
+| `OLLAMA_PROXY_TOKEN` | Not required | Not required |
+| `ALLOW_OLLAMA_USE_PROXY` | Not required | `False` |
 | `ALLOW_IDEA_GENERATION` | `False` | `True` |
-| Idea Generation Agent | Disabled | Enabled |
-
-**Security Notes:**
-- Never commit your `.env` file, database credentials, secret keys, or tokens to GitHub.
-- Use separate secret keys for local and production environments.
-- Rotate any credentials that have been exposed.
-- Do not expose your Ollama API publicly without authentication or access controls.
+| `ALLOW_CONVERSATION` | `False` | `True` |
 
 ---
 
-### 🎯 Goal
+## 🔐 Security Notes
+
+- Never commit your `.env` file to GitHub.
+- Never expose database credentials, secret keys, or authentication tokens.
+- Use separate secret keys for local and production environments.
+- Rotate credentials that have been accidentally exposed.
+- Do not expose the raw Ollama API publicly without appropriate authentication and access controls.
+- Keep production database credentials restricted to trusted environments.
+- Use secure database connections when connecting to production PostgreSQL.
+
+---
+
+## 🎯 Goal
 
 To make project discovery easier, inspire developers, and help turn imagination into implementation.
 

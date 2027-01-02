@@ -109,6 +109,16 @@ def conversation(
     convo: ConverstationMessage,
     db: Session = Depends(get_db)
 ):
+    allow_ai_conversation = Settings.ALLOW_AI_CONVERSATION
+        
+    if not allow_ai_conversation:
+                raise HTTPException(
+                    status_code=403,
+                    detail=(
+                        "AI based conversation is currently unavailable on the live platform. "
+                        "Please run the agent locally."
+                    )
+                )
 
     # --------------------------------------
     # VALIDATE IDEA
