@@ -69,24 +69,28 @@ Copy the generated value and use it as your local `SECRET_KEY`.
 Add the following configuration to your local `.env` file:
 
 ```env
+# Application need
 APP_NAME="Spinverse API"
-
 DATABASE_URL=postgresql+psycopg2://<username>:<password>@localhost:5432/<db_name>
-
 SECRET_KEY=paste_your_generated_local_secret_key
 ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=60
-
-MODEL=qwen3:1.7b
 IDEA_SIMILARITY_THRESHOLD=40
+
+# Chroma Db
 EMBEDDING_MODEL=all-MiniLM-L6-v2
 
+# Ollama Configuration
 OLLAMA_HOST=http://127.0.0.1:11434
-ALLOW_OLLAMA_USE_PROXY=False
+MODEL=qwen3:1.7b
 
+# Cors Originins
 CORS_ORIGINS=http://localhost:5173,http://localhost:5174,http://localhost:5175,http://127.0.0.1:5173,http://127.0.0.1:5174
 
+# Use to distinguish belongs to live or local
+ALLOW_OLLAMA_USE_PROXY=False
 ALLOW_IDEA_GENERATION=True
+ALLOW_CONVERSATION=True
 ```
 
 **Database Configuration:**
