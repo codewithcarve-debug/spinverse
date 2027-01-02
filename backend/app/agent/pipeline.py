@@ -612,6 +612,8 @@ def stage_evaluate_similarity(idea, logger):
         logger
     )
 
+    logger.info(f"Retrieved Similar Ideas: {similar_ideas}")
+
     logger.info(
         "Similar ideas retrieved successfully."
     )
