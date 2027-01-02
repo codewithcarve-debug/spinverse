@@ -32,4 +32,6 @@ def health():
 
 if __name__ == "__main__":
     import uvicorn
+    print("Idea Generation Enabled:", settings.ALLOW_IDEA_GENERATION)
+    print("Ollama Proxy Enabled:", settings.ALLOW_OLLAMA_USE_PROXY)
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
