@@ -1,7 +1,11 @@
 
-import time
+import asyncio
+import inspect
 import random
 import gc
+import time
+
+from fastapi import HTTPException
 
 from app.agent.agent import (
     get_random_user,
@@ -57,10 +61,10 @@ def cleanup_memory(logger=None):
 
 
 # ==========================================================
-# STAGE EXECUTION
+# ASYNC STAGE EXECUTION
 # ==========================================================
 
-def execute_stage(operation, logger, stage_name):
+async def execute_stage(operation, logger, stage_name):
 
     start_time = time.time()
 
@@ -71,6 +75,10 @@ def execute_stage(operation, logger, stage_name):
         logger.info("=" * 60)
 
         result = operation()
+
+        # Await asynchronous operations.
+        if inspect.isawaitable(result):
+            result = await result
 
         elapsed_time = round(time.time() - start_time, 2)
 
@@ -95,10 +103,10 @@ def execute_stage(operation, logger, stage_name):
 
 
 # ==========================================================
-# RETRY OPERATION
+# ASYNC RETRY OPERATION
 # ==========================================================
 
-def retry_operation(operation, logger, operation_name):
+async def retry_operation(operation, logger, operation_name):
 
     retry_attempt = 0
 
@@ -113,7 +121,12 @@ def retry_operation(operation, logger, operation_name):
                 f"(Attempt {retry_attempt})..."
             )
 
-            return operation()
+            result = operation()
+
+            if inspect.isawaitable(result):
+                result = await result
+
+            return result
 
         except Exception as error:
 
@@ -122,7 +135,11 @@ def retry_operation(operation, logger, operation_name):
                 f"(Attempt {retry_attempt}): {error}"
             )
 
-            retry_delay = getattr(error, "retry_after", RETRY_DELAY)
+            retry_delay = getattr(
+                error,
+                "retry_after",
+                RETRY_DELAY
+            )
 
             logger.warning(
                 f"Retrying {operation_name} "
@@ -131,7 +148,8 @@ def retry_operation(operation, logger, operation_name):
 
             cleanup_memory(logger)
 
-            time.sleep(retry_delay)
+            await asyncio.sleep(retry_delay)
+
 
 # ==========================================================
 # LEVEL 1: FETCH CATEGORIES
@@ -194,9 +212,9 @@ def stage_select_category(
 # LEVEL 3: GET RANDOM USER
 # ==========================================================
 
-def stage_get_user(db, logger):
+async def stage_get_user(db, logger):
 
-    user = get_random_user(db)
+    user = await get_random_user(db)
 
     logger.info(
         f"User created: {user.username}"
@@ -301,14 +319,14 @@ def stage_select_generator(idea_gen_kind, logger):
 # LEVEL 6: GENERATE IDEA
 # ==========================================================
 
-def stage_generate_idea(
+async def stage_generate_idea(
     selected_generator,
     generate_payload,
     rejected_ideas,
     logger
 ):
 
-    idea = retry_operation(
+    idea = await retry_operation(
         operation=lambda: selected_generator(
             generate_payload,
             rejected_ideas
@@ -332,7 +350,7 @@ def stage_generate_idea(
 # LEVEL 7: CATEGORY VALIDATION
 # ==========================================================
 
-def stage_validate_category(
+async def stage_validate_category(
     selected_category,
     available_categories,
     idea,
@@ -343,7 +361,7 @@ def stage_validate_category(
         "Running Category Validation Agent..."
     )
 
-    result = retry_operation(
+    result = await retry_operation(
         operation=lambda: validate_idea_category(
             selected_category=selected_category,
             available_categories=available_categories,
@@ -432,13 +450,13 @@ def stage_log_category_mismatch(
 # LEVEL 8: DIFFICULTY EVALUATION
 # ==========================================================
 
-def stage_evaluate_difficulty(idea, logger):
+async def stage_evaluate_difficulty(idea, logger):
 
     logger.info(
         "Running Project Difficulty Evaluation Agent..."
     )
 
-    result = retry_operation(
+    result = await retry_operation(
         operation=lambda: evaluate_project_difficulty(idea),
         logger=logger,
         operation_name="Difficulty Evaluation"
@@ -549,8 +567,6 @@ def retrieve_similar_ideas(
             f"ChromaDB Collection Count: {collection_count}"
         )
 
-        # Skip embedding/query when collection is empty.
-
         if collection_count == 0:
 
             logger.info(
@@ -601,18 +617,20 @@ def retrieve_similar_ideas(
 # LEVEL 10: SIMILARITY EVALUATION
 # ==========================================================
 
-def stage_evaluate_similarity(idea, logger):
+async def stage_evaluate_similarity(idea, logger):
 
     logger.info(
         "Retrieving similar ideas from ChromaDB..."
     )
 
-    similar_ideas = retrieve_similar_ideas(
+    similar_ideas = await asyncio.to_thread(
+        retrieve_similar_ideas,
         idea,
-        logger
-    )
+        logger)
 
-    logger.info(f"Retrieved Similar Ideas: {similar_ideas}")
+    logger.info(
+        f"Retrieved Similar Ideas: {similar_ideas}"
+    )
 
     logger.info(
         "Similar ideas retrieved successfully."
@@ -647,7 +665,7 @@ def stage_evaluate_similarity(idea, logger):
         "Calling Similarity Evaluation Agent..."
     )
 
-    evaluation = retry_operation(
+    evaluation = await retry_operation(
         operation=lambda: evaluate_idea_similarity(
             idea,
             existing_ideas
@@ -903,13 +921,25 @@ def stage_index_saved_idea(saved_idea, logger):
 
 
 # ==========================================================
-# MAIN PIPELINE COORDINATOR
+# MAIN ASYNC PIPELINE COORDINATOR
 # ==========================================================
 
-def run_agent_pipeline(
+async def run_agent_pipeline(
     sel_category="RANDOM",
     idea_gen_kind="RANDOM"
 ):
+
+    allow_generation = Settings.ALLOW_IDEA_GENERATION
+
+    if not allow_generation:
+
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "Idea generation is not allowed from the live API. "
+                "Please run the agent locally."
+            )
+        )
 
     logger = get_agent_logger(
         folder_name="idea-generator"
@@ -927,7 +957,7 @@ def run_agent_pipeline(
         # LEVEL 1: FETCH CATEGORIES
         # --------------------------------------------------
 
-        available_categories = execute_stage(
+        available_categories = await execute_stage(
 
             operation=lambda: stage_fetch_categories(
                 db,
@@ -952,7 +982,7 @@ def run_agent_pipeline(
         # LEVEL 2: SELECT CATEGORY
         # --------------------------------------------------
 
-        selected_category = execute_stage(
+        selected_category = await execute_stage(
 
             operation=lambda: stage_select_category(
                 sel_category,
@@ -970,7 +1000,7 @@ def run_agent_pipeline(
         # LEVEL 3: GET RANDOM USER
         # --------------------------------------------------
 
-        user = execute_stage(
+        user = await execute_stage(
 
             operation=lambda: stage_get_user(
                 db,
@@ -987,7 +1017,7 @@ def run_agent_pipeline(
         # LEVEL 4: INDEX EXISTING IDEAS
         # --------------------------------------------------
 
-        execute_stage(
+        await execute_stage(
 
             operation=lambda: stage_index_existing_ideas(
                 db,
@@ -1004,7 +1034,7 @@ def run_agent_pipeline(
         # LEVEL 5: SELECT GENERATOR
         # --------------------------------------------------
 
-        generator_type, selected_generator = execute_stage(
+        generator_type, selected_generator = await execute_stage(
 
             operation=lambda: stage_select_generator(
                 idea_gen_kind,
@@ -1021,7 +1051,7 @@ def run_agent_pipeline(
         # LEVEL 6: PREPARE PAYLOAD
         # --------------------------------------------------
 
-        generate_payload = execute_stage(
+        generate_payload = await execute_stage(
 
             operation=lambda: GenerateIdeaRequest(
                 category=selected_category
@@ -1054,7 +1084,7 @@ def run_agent_pipeline(
             # LEVEL 7: GENERATE IDEA
             # ----------------------------------------------
 
-            idea = execute_stage(
+            idea = await execute_stage(
 
                 operation=lambda: stage_generate_idea(
                     selected_generator,
@@ -1073,7 +1103,7 @@ def run_agent_pipeline(
             # LEVEL 8: CATEGORY VALIDATION
             # ----------------------------------------------
 
-            category_result = execute_stage(
+            category_result = await execute_stage(
 
                 operation=lambda: stage_validate_category(
                     selected_category,
@@ -1100,7 +1130,7 @@ def run_agent_pipeline(
                     "IDEA REJECTED: CATEGORY MISMATCH"
                 )
 
-                execute_stage(
+                await execute_stage(
 
                     operation=lambda: stage_log_category_mismatch(
                         user,
@@ -1165,7 +1195,7 @@ def run_agent_pipeline(
             # LEVEL 9: DIFFICULTY EVALUATION
             # ----------------------------------------------
 
-            difficulty_result = execute_stage(
+            difficulty_result = await execute_stage(
 
                 operation=lambda: stage_evaluate_difficulty(
                     idea,
@@ -1182,7 +1212,7 @@ def run_agent_pipeline(
             # LEVEL 10: SIMILARITY EVALUATION
             # ----------------------------------------------
 
-            evaluation, matched_idea, vector_similarity = execute_stage(
+            evaluation, matched_idea, vector_similarity = await execute_stage(
 
                 operation=lambda: stage_evaluate_similarity(
                     idea,
@@ -1228,7 +1258,7 @@ def run_agent_pipeline(
             # LEVEL 11: EXCEL LOGGING
             # ----------------------------------------------
 
-            log_row = execute_stage(
+            log_row = await execute_stage(
 
                 operation=lambda: stage_log_idea(
                     user,
@@ -1295,7 +1325,7 @@ def run_agent_pipeline(
             # LEVEL 12: POSTGRESQL SAVE
             # ----------------------------------------------
 
-            saved_idea = execute_stage(
+            saved_idea = await execute_stage(
 
                 operation=lambda: stage_save_idea(
                     db,
@@ -1317,7 +1347,7 @@ def run_agent_pipeline(
 
             try:
 
-                execute_stage(
+                await execute_stage(
 
                     operation=lambda: stage_update_excel(
                         log_row,
@@ -1344,7 +1374,7 @@ def run_agent_pipeline(
 
             try:
 
-                execute_stage(
+                await execute_stage(
 
                     operation=lambda: stage_index_saved_idea(
                         saved_idea,
@@ -1425,4 +1455,3 @@ def run_agent_pipeline(
         cleanup_memory(logger)
 
         # Do not close/remove shared logger handlers here.
-        # get_agent_logger may reuse this logger in later requests.

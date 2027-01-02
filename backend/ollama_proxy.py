@@ -18,7 +18,7 @@ app = FastAPI(title="Ollama Background Proxy")
 
 OLLAMA_URL = "http://127.0.0.1:11434"
 
-PROXY_TOKEN = os.getenv("OLLAMA_PROXY_TOKEN")
+
 
 TIMEOUT = httpx.Timeout(
     connect=15.0,
