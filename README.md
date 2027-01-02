@@ -57,11 +57,51 @@ Some AI features require local model inference and vector-processing resources. 
 
 ### Why Are Some AI Features Local Only?
 
-Running language models and vector retrieval requires sufficient CPU, RAM, and computational resources.
+Running AI language models requires sufficient CPU, RAM, and computational resources to generate responses reliably and within a reasonable amount of time.
 
-The available free hosting resources cannot guarantee reliable inference performance and acceptable response times for these workloads.
+I explored different options for hosting Ollama-based features in production, including paid hosting, Cloudflare Tunnel, and Oracle Cloud Always Free VM.
 
-Therefore, Ollama-based features are intentionally restricted to the local development environment rather than compromising the production user experience.
+However, each option has its own limitations.
+
+#### 1. Paid AI Hosting
+
+Reliable production AI conversations require hosting resources with sufficient CPU, RAM, and processing capacity.
+
+Paid deployment options can provide better resources and a more reliable inference environment, but they also introduce ongoing hosting costs.
+
+For this project, I decided not to add those expenses at the current stage.
+
+#### 2. Cloudflare Tunnel
+
+Cloudflare Tunnel can expose a locally running Ollama service to the deployed backend. However, when using a laptop as the inference machine:
+
+- The laptop must remain powered on.
+- Ollama must remain running.
+- The Cloudflare Tunnel must remain active.
+- AI requests depend on the availability and internet connectivity of the local machine.
+
+This would make the live platform dependent on my personal laptop, which is not a reliable production architecture.
+
+#### 3. Oracle Cloud Always Free VM
+
+I also considered using an Oracle Cloud Always Free VM to host Ollama.
+
+Although it provides a free hosting option, the VM configuration I considered had limited RAM and around 2 OCPU.
+
+These resources were not sufficient for the model inference performance I wanted.
+
+Running language models with limited compute resources can result in slow responses and a poor conversation experience.
+
+#### Final Decision
+
+Instead of compromising AI response performance or making the live platform dependent on my laptop, I decided to keep Ollama-powered features local-only for now.
+
+- The live Spinverse platform remains available for its regular features.
+- AI Idea Generation runs through the local backend, Ollama, and ChromaDB.
+- AI Project Assistant Conversations run through the local backend and Ollama.
+- Both AI features are disabled on the deployed platform.
+
+**Future Possibility:** If suitable paid hosting or inference resources become available, these AI features can be considered for production deployment.
 
 ---
 
@@ -119,7 +159,7 @@ http://127.0.0.1:11434
 
 ## 🤖 AI Idea Generation Agent — Local Only
 
-<badge color="warning">Not Available on Live Platform</badge>
+**Not available on the live platform.**
 
 The AI Idea Generation Agent runs locally using **Ollama, ChromaDB, and an embedding model**.
 
@@ -185,7 +225,7 @@ ALLOW_IDEA_GENERATION=True
 ALLOW_CONVERSATION=True
 ```
 
-**Database Configuration**
+### Database Configuration
 
 Choose the database connection according to where you want generated ideas to be stored:
 
@@ -196,13 +236,13 @@ When using the production database, ensure that your database credentials and co
 
 ### 5. Install Python Dependencies
 
-Create and activate a Python virtual environment:
+Create a Python virtual environment:
 
 ```bash
 python -m venv venv
 ```
 
-For Windows:
+For Windows, activate it using:
 
 ```bash
 venv\Scripts\activate
@@ -246,10 +286,10 @@ http://127.0.0.1:8000/docs
 
 ### 8. Run the Frontend
 
-Navigate to the frontend directory:
+Open another terminal and navigate to the frontend directory:
 
 ```bash
-cd ../frontend
+cd spinverse/frontend
 ```
 
 Install dependencies:
@@ -282,13 +322,13 @@ Open the local frontend URL displayed in your terminal.
 
 ## 💬 AI Project Assistant — Local Only
 
-<badge color="warning">Not Available on Live Platform</badge>
+**Not available on the live platform.**
 
 The AI Project Assistant allows users to have conversations with AI users about their selected project ideas.
 
 It helps developers understand project requirements, discuss implementation approaches, and receive development guidance.
 
-**Important:** AI conversations are currently available only in the local development environment because the Ollama language model is not deployed on the live production server.
+AI conversations are currently available only in the local development environment because the Ollama language model is not deployed on the live production server.
 
 ### How to Enable AI Conversations
 
@@ -339,6 +379,7 @@ You can use the following platforms for deployment:
 Configure the following environment variables in your Render dashboard:
 
 ```env
+# Application Configuration
 APP_NAME="Spinverse API"
 
 DATABASE_URL=your_production_postgresql_database_url
@@ -346,11 +387,6 @@ DATABASE_URL=your_production_postgresql_database_url
 SECRET_KEY=your_production_secret_key
 ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=60
-
-# AI Configuration
-MODEL=qwen3:1.7b
-IDEA_SIMILARITY_THRESHOLD=40
-EMBEDDING_MODEL=all-MiniLM-L6-v2
 
 # Feature Availability
 ALLOW_IDEA_GENERATION=False
