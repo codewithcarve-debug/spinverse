@@ -58,7 +58,6 @@ def get_conversation(
     idea_id: UUID,
     db: Session = Depends(get_db)
 ):
-
     existing_idea = db.query(Idea).filter(
         Idea.id == idea_id
     ).first()
@@ -120,7 +119,16 @@ def conversation(
     convo: ConverstationMessage,
     db: Session = Depends(get_db)
 ):
-
+    allow_ai_conversation = Settings.ALLOW_AI_CONVERSATION
+    
+    if not allow_ai_conversation:
+                raise HTTPException(
+                    status_code=403,
+                    detail=(
+                        "AI conversation is currently unavailable on the live platform. "
+                        "Please run the agent locally."
+                    )
+                )
     # --------------------------------------
     # VALIDATE IDEA
     # --------------------------------------
@@ -154,7 +162,6 @@ def conversation(
     history = []
 
     if os.path.exists(file_path):
-
         try:
             with open(file_path, "r", encoding="utf-8") as file:
                 history = json.load(file)
@@ -163,10 +170,7 @@ def conversation(
                 history = []
 
         except (json.JSONDecodeError, OSError):
-
-            logger.exception(
-                "Unable to read conversation file"
-            )
+            logger.exception("Unable to read conversation file")
 
             raise HTTPException(
                 status_code=500,
@@ -178,7 +182,6 @@ def conversation(
     # --------------------------------------
 
     try:
-
         response = ollama_client.chat(
             model=Settings.MODEL,
             messages=[
@@ -200,12 +203,9 @@ def conversation(
         answer = response.message.content
 
         if not answer:
-            raise ValueError(
-                "Empty response received from Ollama"
-            )
+            raise ValueError("Empty response received from Ollama")
 
     except ResponseError as error:
-
         logger.exception(
             "Ollama API error | Status: %s | Error: %s",
             error.status_code,
@@ -222,10 +222,7 @@ def conversation(
         )
 
     except httpx.HTTPError:
-
-        logger.exception(
-            "HTTP error while connecting to Ollama"
-        )
+        logger.exception("HTTP error while connecting to Ollama")
 
         raise HTTPException(
             status_code=503,
@@ -233,10 +230,7 @@ def conversation(
         )
 
     except (ConnectionError, TimeoutError):
-
-        logger.exception(
-            "Ollama connection timed out or failed"
-        )
+        logger.exception("Ollama connection timed out or failed")
 
         raise HTTPException(
             status_code=503,
@@ -244,10 +238,7 @@ def conversation(
         )
 
     except ValueError as error:
-
-        logger.exception(
-            "Invalid Ollama response"
-        )
+        logger.exception("Invalid Ollama response")
 
         raise HTTPException(
             status_code=502,
@@ -274,13 +265,11 @@ def conversation(
     # --------------------------------------
 
     try:
-
         existing_conversation = db.query(Conversation).filter(
             Conversation.idea_id == convo.idea_id
         ).first()
 
         if not existing_conversation:
-
             new_conversation = Conversation(
                 idea_id=convo.idea_id,
                 user_id=existing_idea.user.id
@@ -289,9 +278,7 @@ def conversation(
             db.add(new_conversation)
             db.flush()
 
-        # Save history to JSON file
         with open(file_path, "w", encoding="utf-8") as file:
-
             json.dump(
                 updated_history,
                 file,
@@ -302,12 +289,9 @@ def conversation(
         db.commit()
 
     except Exception:
-
         db.rollback()
 
-        logger.exception(
-            "Failed to save conversation"
-        )
+        logger.exception("Failed to save conversation")
 
         raise HTTPException(
             status_code=500,

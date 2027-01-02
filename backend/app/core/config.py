@@ -18,11 +18,14 @@ class Settings:
     OLLAMA_PROXY_TOKEN = os.getenv("OLLAMA_PROXY_TOKEN")
 
     ALLOW_OLLAMA_USE_PROXY = (
-        os.getenv("ALLOW_OLLAMA_USE_PROXY", "True").strip().lower() == "true"
+        os.getenv("ALLOW_OLLAMA_USE_PROXY", "False").strip().lower() == "false"
     )
     ALLOW_IDEA_GENERATION = (
         os.getenv("ALLOW_IDEA_GENERATION", "True").strip().lower() == "true"
     )
+    ALLOW_AI_CONVERSATION = (
+            os.getenv("ALLOW_AI_CONVERSATION", "True").strip().lower() == "true"
+        )
 
     CORS_ORIGINS = [
         origin.strip()
