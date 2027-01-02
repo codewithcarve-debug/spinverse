@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException, status
 
 from app.agent.pipeline import run_agent_pipeline
-from app.schemas.agent_sc import AgentPipelineRequest
+from app.schemas.agent_sc import (AgentSinglePipelineRequest, AgentHowManyPipelineRequest)
 
 
 router = APIRouter(
@@ -16,7 +16,7 @@ router = APIRouter(
 # ==========================================================
 
 @router.post("/")
-async def create_idea_agent(data: AgentPipelineRequest):
+async def create_idea_agent(data: AgentSinglePipelineRequest):
 
     try:
 
@@ -46,7 +46,7 @@ async def create_idea_agent(data: AgentPipelineRequest):
 # ==========================================================
 
 @router.post("/how-many")
-async def create_multiple_ideas_agent(data: AgentPipelineRequest):
+async def create_multiple_ideas_agent(data: AgentHowManyPipelineRequest):
 
     ideas = []
 
